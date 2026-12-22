@@ -38,6 +38,7 @@
                             <span>Zu meiner Spielerseite</span>
                         </a>
                         <form method="POST" action="{{ url_for('main.unlink_player') }}" class="profile-unlink-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="button is-danger is-outlined" 
                                     onclick="return confirm('Möchtest du die Verknüpfung wirklich entfernen?')">
                                 <span class="icon">
@@ -57,6 +58,7 @@
                 
                 {% if available_players %}
                     <form method="POST" action="{{ url_for('main.link_player') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="field">
                             <label class="label">Verfügbare Spieler:</label>
                             <div class="control">

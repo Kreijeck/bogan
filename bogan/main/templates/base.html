@@ -51,6 +51,7 @@
                 </div>
                 <a href="{{ url_for('main.show_all_boardgames') }}" class="navbar-item">Brettspiele</a>
                 <a href="{{ url_for('main.show_all_players') }}" class="navbar-item">Player</a>
+                <a href="{{ url_for('main.show_elo') }}" class="navbar-item">Elo</a>
                 <a href="{{ url_for('main.show_all_games') }}" class="navbar-item">Partien</a>
                 <a href="{{ url_for('main.profile') }}" class="navbar-item">Noch nix</a>
 
@@ -60,7 +61,7 @@
                 {% if current_user.is_authenticated %}
                 <a href="{{ url_for('main.profile') }}" class="navbar-item">{{ current_user.name }}'s Profil</a>
                 {% if current_user.role == 'admin' %}
-                <a href="{{ url_for('auth.admin_dashboard') }}" class="navbar-item has-text-danger">
+                <a href="{{ url_for('admin.admin_dashboard') }}" class="navbar-item has-text-danger">
                     <span class="icon">
                         <i class="fas fa-cogs"></i>
                     </span>
@@ -80,6 +81,12 @@
 
     <!--  Main Section -->
     <section class="section has-background-info-30 has-text-info-30-invert">
+        {% if update_problem %}
+        <div class="notification is-danger">
+            <strong>DB-Update:</strong> {{ update_problem }}
+            <a href="{{ url_for('admin.admin_dashboard') }}">Details im Admin-Dashboard</a>
+        </div>
+        {% endif %}
         {% block content %}
         {% endblock %}
     </section>

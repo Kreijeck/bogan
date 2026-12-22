@@ -1,50 +1,63 @@
-import xmltodict
-import requests
-from requests.exceptions import ChunkedEncodingError, RequestException
-from typing import Union
 import time
-from bogan.config import BGG_BASE_URL, ENCODING, TAG2LIST_BOARDGAME, TAG2LIST_PLAY, DB_BGG_BEARER_TOKEN
+from xml.parsers.expat import ExpatError
+
+import requests
+import xmltodict
+from requests.exceptions import ChunkedEncodingError, RequestException
+
+from bogan.config import (
+    BGG_BASE_URL,
+    DB_BGG_BEARER_TOKEN,
+    ENCODING,
+    TAG2LIST_BOARDGAME,
+    TAG2LIST_PLAY,
+)
 from bogan.db.models import Boardgame
-from bogan.utils import nested_get, Logger
+from bogan.utils import Logger, nested_get
 
 # Add Logging
 logger = Logger().setup_logger(__file__)
 
 
-def bgg_api_call_get(
-    endpoint: str, parameter: dict, nested_paras: list = [], tag2list: tuple = {}, repeat: int = 3
-) -> Union[dict, list[dict]]:
-    """Create specific api call on bgg and convert xml to dictionary"""
+class BGGApiError(RuntimeError):
+    """BGG-API war nach allen Versuchen nicht erreichbar oder lieferte keine gültige Antwort."""
 
-    raw_json = {}
-    
+
+def bgg_api_call_get(
+    endpoint: str, parameter: dict, nested_paras: list | None = None, tag2list: tuple = {}, repeat: int = 3
+) -> dict | list[dict]:
+    """Create specific api call on bgg and convert xml to dictionary
+
+    Raises:
+        BGGApiError: wenn nach `repeat` Versuchen keine erfolgreiche Antwort kam. Fehler dürfen nicht
+            als leeres Ergebnis zurückgegeben werden, sonst hält update_db sie für gelöschte Partien.
+    """
+
+    if nested_paras is None:
+        nested_paras = []
+
     headers = {
         'Authorization': f'Bearer {DB_BGG_BEARER_TOKEN}'
     }
+    url = f'{BGG_BASE_URL}/{endpoint}'
+    last_error = ""
 
     for i in range(repeat):
-        resp = requests.get("/".join((BGG_BASE_URL, endpoint)), params=parameter, headers=headers, timeout=10)
-        # Fehlerbehandlung bei nicht vollständig übertragener Daten
         try:
+            resp = requests.get(url, params=parameter, headers=headers, timeout=10)
             if resp.ok:
-
                 tmp_convert = xmltodict.parse(resp.text, encoding=ENCODING, force_list=tag2list)
-                raw_json = nested_get(tmp_convert, nested_paras)
-
                 logger.info(f"BGG API Call on URL: {resp.url}, with parameter:{parameter}")
-                break
-            # on negative response
-            else:
-                time.sleep(1)
-                logger.info(f"Try {i+1}, Repeat API-call for URL: {resp.url}, Received status code: {resp.status_code}")
-        except ChunkedEncodingError as e:
-            time.sleep(1)
-            logger.info(f"Try {i+1}, ChunkedEncodingError for URL: {resp.url if resp in locals() else endpoint}, Error: {e}")
-        except RequestException as e:
-            time.sleep(1)
-            logger.info(f"Try {i+1}, RequestException for URL: {resp.url if resp in locals() else endpoint}, Error: {e}")
+                return nested_get(tmp_convert, nested_paras)
+            last_error = f"Status code {resp.status_code}"
+        except (ChunkedEncodingError, RequestException, ExpatError) as e:
+            last_error = f"{type(e).__name__}: {e}"
 
-    return raw_json
+        logger.info(f"Try {i+1}/{repeat} for URL: {url}, parameter: {parameter}, Error: {last_error}")
+        if i + 1 < repeat:
+            time.sleep(2 * (i + 1))
+
+    raise BGGApiError(f"BGG API Call fehlgeschlagen: {url}, parameter: {parameter}, letzter Fehler: {last_error}")
 
 
 def search_boardgame(search: str) -> list[Boardgame]:
@@ -66,7 +79,7 @@ def search_boardgame(search: str) -> list[Boardgame]:
             ids.append(str(item.get("@id")))
 
             name = nested_get(item, ["name", 0, "@value"])
-            name_is_primary = True if nested_get(item, ["name", 0, "@value"]) == "primary" else False
+            name_is_primary = nested_get(item, ["name", 0, "@value"]) == "primary"
             names.append((name, name_is_primary))
 
         # convert ids to correct format
@@ -78,7 +91,7 @@ def search_boardgame(search: str) -> list[Boardgame]:
     return bg_infos_list
 
 
-def ask_boardgame(ids: Union[str, list[str]], names: list[tuple[str, bool]] = None) -> list[Boardgame]:
+def ask_boardgame(ids: str | list[str], names: list[tuple[str, bool]] | None = None) -> list[Boardgame]:
     """Get stats from specific boardgame
 
     Args:
@@ -124,6 +137,8 @@ def ask_boardgame(ids: Union[str, list[str]], names: list[tuple[str, bool]] = No
 
         # Get Request as json
         raw_json = bgg_api_call_get(endpoint, para, nested_paras=["items", "item"], tag2list=TAG2LIST_BOARDGAME)
+        if raw_json is None:
+            raise BGGApiError(f"BGG lieferte keine Spieldaten für IDs {ids_chunk}.")
 
         # Check that for all Ids games are found; otherwise, set names to None
         if len_chunk != len(raw_json):
@@ -148,25 +163,27 @@ def ask_boardgame(ids: Union[str, list[str]], names: list[tuple[str, bool]] = No
     return bg_results
 
 
-def ask_games_from(user: str, _page: int = 1, _tmp_games: list = []) -> list:
-    """Erhalte Spiele eines Users aus Boargamegeek
+def ask_games_from(user: str) -> list:
+    """Erhalte alle gespielten Partien eines Users aus Boardgamegeek (seitenweise, max. 100 pro Seite)
 
     Args:
         user (str): Username in BGG
-        _page (int, optional): wird für Rekursion benötigt, pro Seite maximal 100 Einträge. Defaults to 1.
-        _tmp_games(dict, optional): wird für Rekursion benötigt, speichert aktuelle Ergebnisse
+
+    Raises:
+        BGGApiError: wenn eine Seite nicht geladen werden konnte (kein Teilergebnis!)
 
     Returns:
-        dict: json-Datei mit allen Spielen
+        list: Liste aller Partien als dict
     """
     endpoint = "plays"
-    para = {"username": user, "page": _page}
+    games = []
+    page = 1
 
-    response = bgg_api_call_get(endpoint, para, nested_paras=["plays", "play"], tag2list=TAG2LIST_PLAY)
+    # Eine leere Seite bedeutet "keine weiteren Partien"; Fehler werfen eine Exception
+    while response := bgg_api_call_get(
+        endpoint, {"username": user, "page": page}, nested_paras=["plays", "play"], tag2list=TAG2LIST_PLAY
+    ):
+        games.extend(response)
+        page += 1
 
-    # Solange Daten erhalten werden sind, wird die nächste Seite aufgerufen
-    while response:
-        _tmp_games.extend(response)
-        return ask_games_from(user, _page + 1, _tmp_games)
-
-    return _tmp_games
+    return games

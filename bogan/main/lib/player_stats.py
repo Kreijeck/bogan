@@ -4,15 +4,17 @@ Player Statistics Calculator
 Berechnet Statistiken und Rankings für einzelne Spieler.
 """
 
-from typing import List, Dict, Any
-from sqlalchemy.orm import Session
-from sqlalchemy import desc
-from bogan.db.models import Game, PlayerPos, Player
 from collections import defaultdict
+from typing import Any
+
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
+
 import bogan.config as cfg
+from bogan.db.models import Game, Player, PlayerPos
 
 
-def group_games_by_month(games: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+def group_games_by_month(games: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """
     Gruppiert Spiele nach Monaten.
     
@@ -47,7 +49,7 @@ def group_games_by_month(games: List[Dict[str, Any]]) -> Dict[str, List[Dict[str
     return dict(months)
 
 
-def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
+def get_player_stats(player_name: str, session: Session) -> dict[str, Any]:
     """
     Berechnet umfassende Statistiken für einen Spieler.
     
@@ -93,9 +95,9 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
         player_position = None
         player_points = 0
         
-        for i, player_data in enumerate(sorted_players):
+        for player_data in sorted_players:
             if player_data['name'] == player_name:
-                player_position = i + 1
+                player_position = player_data['position']
                 player_points = player_data.get('punkte', 0)
                 break
         
@@ -184,7 +186,7 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
     }
 
 
-def get_all_players(session: Session) -> List[str]:
+def get_all_players(session: Session) -> list[str]:
     """
     Holt alle Spielernamen aus der Datenbank, filtert ignorierte Spieler heraus.
     

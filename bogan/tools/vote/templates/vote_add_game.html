@@ -5,7 +5,16 @@
     <div class="container">
         <div class="columns is-centered">
             <div class="column is-half">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% for category, message in messages %}
+                        <div class="notification {% if category == 'error' %}is-danger{% elif category == 'success' %}is-success{% else %}is-info{% endif %}">
+                            <button class="delete" onclick="this.parentElement.style.display='none';"></button>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endwith %}
                 <form method="POST" action="{{ url_for('tools.vote.add_game') }}" class="centered-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     
                     <!-- Suche nach Spielen auf BGG -->
                     <div class="field py-3">

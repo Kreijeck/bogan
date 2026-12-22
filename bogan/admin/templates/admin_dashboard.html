@@ -24,6 +24,28 @@
 
             <p class="subtitle">Willkommen im Administrationsbereich</p>
 
+            <!-- Status des täglichen DB-Updates (bogan/db/update_db.py) -->
+            <div class="box">
+                <h2 class="title is-5">Tägliches DB-Update (BGG)</h2>
+                {% if not update_status %}
+                <p>Noch kein Lauf protokolliert.</p>
+                {% else %}
+                <p>
+                    <strong>Letzter Lauf:</strong> {{ update_status.finished }}
+                    <span class="tag {% if update_status.success %}is-success{% else %}is-danger{% endif %}">
+                        {% if update_status.success %}erfolgreich{% else %}fehlgeschlagen{% endif %}
+                    </span>
+                    ({{ update_status.duration_s }} s)
+                </p>
+                <p><strong>Letzter Erfolg:</strong> {{ update_status.last_success or "noch nie" }}</p>
+                {% if update_status.success %}
+                <p>{{ update_status.games_from_bgg }} Partien von BGG, {{ update_status.deleted }} gelöscht</p>
+                {% else %}
+                <p class="has-text-danger"><strong>Fehler:</strong> {{ update_status.error }}</p>
+                {% endif %}
+                {% endif %}
+            </div>
+
             <!-- Statistiken Cards -->
             <div class="columns is-multiline">
                 <!-- Users -->

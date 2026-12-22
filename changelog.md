@@ -2,6 +2,28 @@
 
 ## Current Version
 
+- feat: Elo-Rangliste (`/elo`, Navigation „Elo“) mit Top 3 je Brettspiel (durchsuchbar) für alle Spiele mit mehr als 5 gewerteten Partien, Elo je Brettspiel auf der Brettspiel-Seite; Koop- und Solo-Partien werden nicht gewertet
+- feat: Jahresrückblick auf der Startseite (Kennzahlen, aufklappbare Top-Listen für meistgespielte Spiele, aktivste Spieler, meiste Siege und neu entdeckte Spiele, Rekorde mit Link zu den Partien des aktivsten Monats; Jahr per `?jahr=YYYY` wählbar)
+- fix: Admin-Bereich nur noch unter `/admin` (doppelte Routen/Templates in `auth` entfernt)
+- fix: neue Events sind ohne Neustart verfügbar, unbekannte Events liefern 404
+- security: `SIGNUP_SECRET` und `FLASK_SECRET_KEY` sind Pflicht, kein Standard-Secret mehr
+- security: CSRF-Schutz für alle Formulare (Flask-WTF)
+- fix: Abstimmungstool ohne globalen Zustand, kein Absturz ohne Spielauswahl
+- fix: fehlende Templates/Routen (`error.html`, `/search`, `/add_game`, `/game`)
+- refactor: alle Routen nutzen die request-gebundene `db.session` statt pro Request eine neue Engine
+- refactor: `update_db.py` ohne Seiteneffekte beim Import, Session wird explizit übergeben
+- refactor: einheitliche Ranking-Logik (`rank_player_positions`); Spielerstatistiken werten geteilte Plätze jetzt wie alle anderen Seiten
+- refactor: Spieler einer Partie sind über die Relationship sortiert statt nachträglich umsortiert
+- fix: `FLASK_DEBUG=0` wird korrekt als deaktiviert erkannt
+- fix: BGG-Fehler werden als `BGGApiError` gemeldet statt als leeres Ergebnis; Netzwerkfehler werden wiederholt
+- fix: `update_db` löscht nichts, wenn BGG 0 Partien liefert, die Datenbank aber Partien enthält
+- feat: Status des täglichen DB-Updates im Admin-Dashboard; Warnung für Admins bei Fehlern oder wenn seit über 30 h kein Update erfolgreich war
+- feat: Testsuite mit pytest (`uv run pytest`)
+- change: Events liegen in `bogan/instance/events.yaml` (nicht mehr in Git), Startwert aus `bogan/events.yaml`
+- fix: alle Pfade (Events, Logs, Migrationen) unabhängig vom Arbeitsverzeichnis
+- perf: Event-Seiten laden alle Partien in einer Abfrage (max. 2 statt bis zu 516 Queries)
+- db: eindeutige `game.game_bgg_id` und `(game_id, player_id)` – Migration `7d3e1a9c4b20` (`flask db upgrade`)
+
 ## 0.11.1
 
 - bugfix: included players are handled correctly

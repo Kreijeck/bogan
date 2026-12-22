@@ -1,9 +1,6 @@
 from sqlalchemy.orm import Session
 
-from bogan.utils import get_db_engine
-from bogan.db.models import Game, Boardgame, Location
-
-engine = get_db_engine()
+from bogan.db.models import Boardgame, Game, Location
 
 
 def get_boardgame_by(id: str, session: Session):
@@ -26,14 +23,9 @@ def get_games_by(boardgame_id: int, session: Session, ignore_solo:bool=True):
 
     Returns:
         Game: SQL Object mit allen Spielen zu einem Boardgame
+              (Spieler je Partie sind über Game.player_pos bereits nach Rang sortiert)
     """
-    print(f"Type ID: {type(boardgame_id)}")
     games = session.query(Game).join(Boardgame).join(Location).filter(Boardgame.bgg_id == boardgame_id).order_by(Game.datum.desc())
     if ignore_solo:
         games = games.filter(Location.name != "Solospiel")
-    games = games.all()
-    
-    # Sortiere die Spiele nach Punkten
-    for game in games:
-        game.player_pos = sorted(game.player_pos, key=lambda x: x.points, reverse=True)
-    return games
+    return games.all()

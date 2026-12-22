@@ -7,10 +7,17 @@
             <span class="icon">
                 <i class="fas fa-gamepad"></i>
             </span>
-            <span>Alle Partien</span>
+            <span>{% if month_filter %}Partien im {{ month_filter }}{% else %}Alle Partien{% endif %}</span>
         </span>
     </h1>
-    <p class="subtitle">Übersicht aller gespielten Partien (<span id="totalCount">{{ games|length }}</span> Partien total)</p>
+    <p class="subtitle">
+        {% if month_filter %}
+        <span id="totalCount">{{ games|length }}</span> Partien im {{ month_filter }} –
+        <a href="{{ url_for('main.show_all_games') }}">alle Partien anzeigen</a>
+        {% else %}
+        Übersicht aller gespielten Partien (<span id="totalCount">{{ games|length }}</span> Partien total)
+        {% endif %}
+    </p>
 
     <!-- Suchfeld -->
     <div class="field mb-5">
