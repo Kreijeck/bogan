@@ -136,7 +136,9 @@ def ask_boardgame(ids: str | list[str], names: list[tuple[str, bool]] | None = N
         para = {"stats": 1, "id": ids_chunk}
 
         # Get Request as json
-        raw_json = bgg_api_call_get(endpoint, para, nested_paras=["items", "item"], tag2list=TAG2LIST_BOARDGAME) or []
+        raw_json = bgg_api_call_get(endpoint, para, nested_paras=["items", "item"], tag2list=TAG2LIST_BOARDGAME)
+        if raw_json is None:
+            raise BGGApiError(f"BGG lieferte keine Spieldaten für IDs {ids_chunk}.")
 
         # Check that for all Ids games are found; otherwise, set names to None
         if len_chunk != len(raw_json):

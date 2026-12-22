@@ -94,7 +94,7 @@ def compute_elo(games: list[Game]) -> list[EloEntry]:
             entry.last_change = change
             entry.last_played = game.datum
 
-    return sorted(entries.values(), key=lambda e: (e.provisional, -e.rating, e.name))
+    return sorted(entries.values(), key=lambda e: (-e.rating, e.name))
 
 
 def elo_per_boardgame(games: list[Game], min_plays: int = MIN_BOARDGAME_PLAYS, top_n: int = 3) -> list[dict]:

@@ -372,6 +372,9 @@ def run_with_status(status_file: str, **update_kwargs) -> bool:
     previous = load_update_status(status_file)
     # Zeitpunkt des letzten erfolgreichen Laufs merken, auch wenn der aktuelle fehlschlägt
     status["last_success"] = status["finished"] if status["success"] else previous.get("last_success")
+    from pathlib import Path
+
+    Path(status_file).parent.mkdir(parents=True, exist_ok=True)
     with open(status_file, "w", encoding=ENCODING) as file:
         json.dump(status, file, indent=2, ensure_ascii=False)
     return status["success"]
