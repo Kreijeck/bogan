@@ -2951,3 +2951,10 @@
 .year-review-more[open] summary {
   margin-bottom: 0.75rem;
 }
+
+/* Vorschaubilder mit fester Größe: Hochformat-Cover dürfen nicht über die Box hinausragen */
+.image.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

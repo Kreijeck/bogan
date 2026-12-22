@@ -13,6 +13,15 @@ from bogan.main.lib.boardgame_ranking import (
     get_boardgame_stats,
     get_player_count_stats,
 )
+from bogan.main.lib.elo import (
+    K_FACTOR,
+    MIN_BOARDGAME_PLAYS,
+    MIN_GAMES,
+    START_RATING,
+    compute_elo,
+    elo_per_boardgame,
+    load_rated_games,
+)
 from bogan.main.lib.event_analysis import get_event, prepare_all_rankings
 from bogan.main.lib.fetch_db import (
     get_all_boardgames,
@@ -231,6 +240,9 @@ def show_boardgame(boardgame_id: str):
     
     # Berechne detaillierte Spieler-Statistiken
     player_stats = calculate_player_statistics(games)
+
+    # Elo nur aus den Partien dieses Spiels (Koop-Spiele werden nicht gewertet)
+    game_elo = compute_elo(games)
     
     return render_template("boardgame_detail.html", 
                          boardgame=boardgame, 
@@ -241,7 +253,8 @@ def show_boardgame(boardgame_id: str):
                          game_stats=game_stats,
                          player_count_stats=player_count_stats,
                          win_stats=win_stats,
-                         player_stats=player_stats)
+                         player_stats=player_stats,
+                         game_elo=game_elo)
 
 @main.route("/games", methods=["GET"])
 def show_all_games():
@@ -282,6 +295,23 @@ def show_all_games():
         })
 
     return render_template("games_overview.html", games=games_data, month_filter=month_filter)
+
+
+@main.route("/elo", methods=["GET"])
+def show_elo():
+    """Elo-Rangliste über alle gewerteten Partien plus Top-Spieler je häufig gespieltem Brettspiel."""
+    games = load_rated_games(db.session)
+    ratings = compute_elo(games)
+    return render_template(
+        "elo.html",
+        ratings=[r for r in ratings if not r.provisional],
+        provisional=[r for r in ratings if r.provisional],
+        boardgames=elo_per_boardgame(games),
+        min_boardgame_plays=MIN_BOARDGAME_PLAYS,
+        start_rating=START_RATING,
+        k_factor=K_FACTOR,
+        min_games=MIN_GAMES,
+    )
 
 
 @main.route("/boardgames", methods=["GET"])    

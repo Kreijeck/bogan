@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% macro elo_rows(entries) %}
+{% for e in entries %}
+<tr>
+  <td>{{ loop.index }}</td>
+  <td><a href="{{ url_for('main.show_player', player_name=e.name) }}"><strong>{{ e.name }}</strong></a></td>
+  <td><strong>{{ e.rating|round|int }}</strong></td>
+  <td class="is-hidden-mobile">{{ e.peak|round|int }}</td>
+  <td>{{ e.games }}</td>
+  <td class="{% if e.last_change > 0 %}has-text-success{% elif e.last_change < 0 %}has-text-danger{% endif %}">
+    {{ '%+d'|format(e.last_change|round|int) }}
+  </td>
+  <td class="is-hidden-mobile">{{ e.last_played.strftime('%d.%m.%Y') if e.last_played else '' }}</td>
+</tr>
+{% endfor %}
+{% endmacro %}
+
+{% macro elo_table(entries) %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Spieler</th>
+        <th>Elo</th>
+        <th class="is-hidden-mobile">Höchstwert</th>
+        <th>Partien</th>
+        <th>Letzte Änderung</th>
+        <th class="is-hidden-mobile">Zuletzt gespielt</th>
+      </tr>
+    </thead>
+    <tbody>{{ elo_rows(entries) }}</tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <h1 class="title is-1 has-text-centered has-text-primary">
+      <span class="icon-text">
+        <span class="icon"><i class="fas fa-chart-line"></i></span>
+        <span>Elo-Rangliste</span>
+      </span>
+    </h1>
+    <p class="subtitle has-text-centered mb-5">
+      Spielstärke über alle Brettspiele – berücksichtigt, gegen wen man gewinnt oder verliert
+    </p>
+
+    <details class="box mb-5">
+      <summary class="has-text-weight-semibold" style="cursor: pointer;">Wie wird die Elo berechnet?</summary>
+      <div class="content mt-3">
+        <ul>
+          <li>Jeder Spieler startet mit <strong>{{ start_rating }}</strong> Punkten.</li>
+          <li>Jede Partie zählt als Duell gegen jeden Mitspieler: besser platziert = Sieg, gleicher Platz = Unentschieden.</li>
+          <li>Ein Sieg gegen stärkere Gegner bringt mehr Punkte als gegen schwächere. Eine Niederlage gegen Schwächere kostet mehr.</li>
+          <li>Pro Partie ändert sich die Wertung um höchstens {{ k_factor }} Punkte – unabhängig von der Spieleranzahl.</li>
+          <li>Nicht gewertet werden Koop-Spiele und Solo-Partien.</li>
+          <li>Mit weniger als {{ min_games }} gewerteten Partien gilt die Wertung als vorläufig.</li>
+        </ul>
+      </div>
+    </details>
+
+    {% if ratings %}
+    {{ elo_table(ratings) }}
+    {% else %}
+    <div class="notification is-info has-text-centered">Noch keine Spieler mit mindestens {{ min_games }} gewerteten Partien.</div>
+    {% endif %}
+
+    {% if provisional %}
+    <details class="mt-5">
+      <summary class="has-text-weight-semibold" style="cursor: pointer;">Vorläufige Wertungen ({{ provisional|length }} Spieler mit weniger als {{ min_games }} Partien)</summary>
+      <div class="mt-3">{{ elo_table(provisional) }}</div>
+    </details>
+    {% endif %}
+
+    {% if boardgames %}
+    <h2 class="title is-3 has-text-primary mt-6">
+      <span class="icon-text">
+        <span class="icon"><i class="fas fa-dice"></i></span>
+        <span>Elo je Brettspiel</span>
+      </span>
+    </h2>
+    <p class="subtitle is-6 mb-5">
+      Die Top 3 in allen Spielen mit mindestens {{ min_boardgame_plays }} gewerteten Partien, berechnet nur aus den Partien des jeweiligen Spiels
+      (<span id="boardgameCount">{{ boardgames|length }}</span> Spiele)
+    </p>
+    <div class="field mb-5">
+      <div class="control has-icons-left">
+        <input id="boardgameSearch" class="input" type="text" placeholder="Nach Brettspiel oder Spieler suchen...">
+        <span class="icon is-left"><i class="fas fa-search"></i></span>
+      </div>
+    </div>
+    <div id="boardgameEloGrid" class="columns is-multiline">
+      {% for bg in boardgames %}
+      <div class="column is-one-third-desktop is-half-tablet boardgame-elo-item"
+           data-searchable="{{ bg.name|lower }} {% for e in bg.top %}{{ e.name|lower }} {% endfor %}">
+        <div class="box year-review-box">
+          <article class="media mb-3">
+            {% if bg.img_small %}
+            <figure class="media-left">
+              <p class="image is-64x64 thumb"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></p>
+            </figure>
+            {% endif %}
+            <div class="media-content">
+              <p class="title is-6 mb-1">{{ bg.name }}</p>
+              <p class="is-size-7">{{ bg.plays }} gewertete Partien</p>
+            </div>
+          </article>
+          {% for e in bg.top %}
+          <p class="mb-1">
+            {{ ['🥇', '🥈', '🥉'][loop.index0] }}
+            <a href="{{ url_for('main.show_player', player_name=e.name) }}"><strong>{{ e.name }}</strong></a>
+            <span class="tag is-info is-light ml-1">{{ e.rating|round|int }}</span>
+            {% if e.provisional %}<span class="tag is-warning is-light ml-1" title="Weniger als {{ min_games }} Partien in diesem Spiel">vorläufig</span>{% endif %}
+          </p>
+          {% endfor %}
+          <a href="{{ url_for('main.show_boardgame', boardgame_id=bg.bgg_id) }}" class="button is-small is-primary is-outlined is-fullwidth mt-3">
+            Zum Brettspiel →
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div id="boardgameNoResults" class="notification is-warning has-text-centered" style="display: none;">
+      <strong>Kein Brettspiel gefunden.</strong> Hinweis: Hier erscheinen nur Spiele mit mindestens {{ min_boardgame_plays }} gewerteten Partien.
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    initializePlayerSearch({
+        searchInputId: 'boardgameSearch',
+        containerSelector: '#boardgameEloGrid',
+        itemSelector: '.boardgame-elo-item',
+        noResultsSelector: '#boardgameNoResults',
+        totalCountSelector: '#boardgameCount'
+    });
+});
+</script>
+{% endblock %}

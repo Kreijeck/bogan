@@ -120,24 +120,24 @@
         </h4>
         
         <!-- Gesamtstatistiken -->
-        <div class="columns is-mobile">
-          <div class="column has-text-centered">
+        <div class="columns is-mobile is-multiline">
+          <div class="column is-4-mobile has-text-centered">
             <p class="heading">Gespielt</p>
             <p class="title is-4 has-text-white">{{ game_stats.total_games }}</p>
           </div>
-          <div class="column has-text-centered">
+          <div class="column is-4-mobile has-text-centered">
             <p class="heading">Ø Punkte</p>
             <p class="title is-4 has-text-white">{{ game_stats.avg_points }}</p>
           </div>
-          <div class="column has-text-centered">
+          <div class="column is-4-mobile has-text-centered">
             <p class="heading">Höchste</p>
             <p class="title is-4 has-text-white">{{ game_stats.highest_score }}</p>
           </div>
-          <div class="column has-text-centered">
+          <div class="column is-4-mobile has-text-centered">
             <p class="heading">Niedrigste</p>
             <p class="title is-4 has-text-white">{{ game_stats.lowest_score }}</p>
           </div>
-          <div class="column has-text-centered">
+          <div class="column is-4-mobile has-text-centered">
             <p class="heading">Ø Spielzeit</p>
             <p class="title is-4 has-text-white">{% if game_stats.avg_playtime > 0 %}{{ game_stats.avg_playtime }} min{% else %}-{% endif %}</p>
           </div>
@@ -290,6 +290,56 @@
   </div>
 </section>
 {% endif %}
+
+<!-- Elo-Wertung nur für dieses Brettspiel -->
+<section class="section">
+  <div class="container">
+    <h2 class="title is-3 has-text-primary collapsible-header" data-target="boardgame-elo">
+      <span class="icon-text">
+        <span class="icon has-text-primary">
+          <i class="fas fa-chart-line"></i>
+        </span>
+        <span>Elo in {{ boardgame.name }}</span>
+        <span class="icon collapse-icon">
+          <i class="fas fa-chevron-up"></i>
+        </span>
+      </span>
+    </h2>
+    <div id="boardgame-elo" class="collapsible-content">
+      {% if boardgame.koop %}
+      <div class="notification is-info is-light">Koop-Spiel – hier gibt es keine Elo-Wertung, da alle gemeinsam gewinnen oder verlieren.</div>
+      {% elif not game_elo %}
+      <div class="notification is-info is-light">Noch keine gewerteten Partien mit mindestens zwei Spielern.</div>
+      {% else %}
+      <p class="mb-3 is-size-7">
+        Spielstärke nur in diesem Spiel, Start bei 1000.
+        <a href="{{ url_for('main.show_elo') }}">Zur Gesamt-Elo und Erklärung →</a>
+      </p>
+      <div class="table-container">
+        <table class="table is-fullwidth is-striped is-hoverable">
+          <thead>
+            <tr><th>#</th><th>Spieler</th><th>Elo</th><th>Partien</th><th class="is-hidden-mobile">Höchstwert</th></tr>
+          </thead>
+          <tbody>
+            {% for e in game_elo %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>
+                <a href="{{ url_for('main.show_player', player_name=e.name) }}">{{ e.name }}</a>
+                {% if e.provisional %}<span class="tag is-warning is-light is-small ml-1" title="Weniger als 5 Partien">vorläufig</span>{% endif %}
+              </td>
+              <td><strong>{{ e.rating|round|int }}</strong></td>
+              <td>{{ e.games }}</td>
+              <td class="is-hidden-mobile">{{ e.peak|round|int }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
 
 <!-- Spieler-Ranking -->
 {% if ranking_default %}

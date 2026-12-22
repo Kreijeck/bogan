@@ -127,7 +127,7 @@
       <article class="media">
         {% if bg.img_small %}
         <figure class="media-left">
-          <p class="image is-48x48"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></p>
+          <p class="image is-48x48 thumb"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></p>
         </figure>
         {% endif %}
         <div class="media-content">
@@ -153,7 +153,7 @@
       <div class="column is-4 has-text-centered">
         <a href="{{ url_for('main.show_boardgame', boardgame_id=bg.bgg_id) }}" title="{{ bg.name }}">
           {% if bg.img_small %}
-          <figure class="image is-64x64 is-inline-block"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></figure>
+          <figure class="image is-64x64 is-inline-block thumb"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></figure>
           {% endif %}
           <p class="is-size-7">{{ bg.name }}</p>
         </a>
