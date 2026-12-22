@@ -5,12 +5,15 @@ Verwendung: python create_admin.py
 """
 
 import getpass
+
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
 # Import der App-Module
 from bogan.db.models import User
 from bogan.utils import get_db_engine
+
 
 def create_admin_user():
     """Erstellt einen neuen Admin-Benutzer interaktiv"""
@@ -72,7 +75,7 @@ def create_admin_user():
             
             return True
             
-    except Exception as e:
+    except SQLAlchemyError as e:
         print(f"❌ Fehler beim Erstellen des Admin-Benutzers: {e}")
         return False
 
@@ -91,7 +94,7 @@ def list_admins():
             for admin in admins:
                 print(f"   ID: {admin.id} | Name: {admin.name} | Email: {admin.email or 'Keine'}")
                 
-    except Exception as e:
+    except SQLAlchemyError as e:
         print(f"❌ Fehler beim Abrufen der Admin-Benutzer: {e}")
 
 if __name__ == "__main__":

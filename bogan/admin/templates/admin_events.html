@@ -37,6 +37,7 @@
     <div class="box admin-form-container">
         <h2 class="title is-4">Neues Event hinzufügen</h2>
         <form action="{{ url_for('admin.add_event') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="columns">
                 <div class="column">
                     <div class="field">
@@ -180,6 +181,7 @@
             <button class="delete" aria-label="close" onclick="closeEditModal()"></button>
         </header>
         <form id="edit-form" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <section class="modal-card-body">
                 <div class="field">
                     <label class="label">Event Name</label>
@@ -266,6 +268,7 @@
         </section>
         <footer class="modal-card-foot">
             <form id="delete-form" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="button admin-btn-danger" type="submit">
                     <span class="icon">
                         <i class="fas fa-trash"></i>

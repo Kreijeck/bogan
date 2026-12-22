@@ -1,23 +1,18 @@
 import json
-from sqlalchemy.orm import Session
 from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+import bogan.config as cfg
 from bogan.config import ENCODING, GAME_USER
-from bogan.db.models import Base, Boardgame, Location, Game, Player, PlayerPos
 from bogan.db.ask_bgg import ask_boardgame, ask_games_from
-from bogan.utils import nested_get, get_db_engine, Logger
+from bogan.db.models import Base, Boardgame, Game, Location, Player, PlayerPos
+from bogan.utils import Logger, get_db_engine, load_update_status, nested_get
 
 logger = Logger().setup_logger(__file__)
-engine = get_db_engine()
-logger.info(f"Datenbank URL {engine.url} wird verwendet")
-
-# Session anlegen
-session = Session(bind=engine)
-
-# Erstelle alle Felder der Datenbank (nur beim ersten Mal oder bei Änderungen)
-Base.metadata.create_all(engine)
 
 
-def get_boardgames(my_games: list[dict]) -> dict[int, Boardgame]:
+def get_boardgames(session: Session, my_games: list[dict]) -> dict[int, Boardgame]:
     """
     Aktualisiert alle Boardgames in der Datenbank anhand der gesammelten IDs aus my_games.
     Gibt ein Dictionary zurück, das die bgg_id (int) auf das entsprechende Boardgame-Objekt mapped.
@@ -58,7 +53,7 @@ def get_boardgames(my_games: list[dict]) -> dict[int, Boardgame]:
     return boardgames_dict
 
 
-def get_location(json_file: dict) -> Location:
+def get_location(session: Session, json_file: dict) -> Location:
     """
     Erstelle oder finde eine Location anhand der JSON-Daten.
     Falls keine Location in den JSON-Daten vorhanden ist, wird "Unbekannt" verwendet.
@@ -82,7 +77,7 @@ def get_location(json_file: dict) -> Location:
     return location
 
 
-def get_or_create_player(player_json: dict) -> Player:
+def get_or_create_player(session: Session, player_json: dict) -> Player:
     """
     Erstelle oder finde einen Spieler anhand der JSON-Daten.
     
@@ -101,7 +96,7 @@ def get_or_create_player(player_json: dict) -> Player:
     return player
 
 
-def update_player_positions(db_game: Game, players_json: list[dict]):
+def update_player_positions(session: Session, db_game: Game, players_json: list[dict]):
     """
     Aktualisiert die Spielstände (PlayerPos) zu einem bereits existierenden Game-Objekt.
     Die JSON ist Master:
@@ -122,7 +117,7 @@ def update_player_positions(db_game: Game, players_json: list[dict]):
         name = p_json.get("@name")
         player_obj = session.query(Player).filter_by(name=name).first()
         if not player_obj:
-            player_obj = get_or_create_player(p_json)
+            player_obj = get_or_create_player(session, p_json)
         json_player_ids.append(player_obj.id)
 
     # 3) PlayerPos, die nicht mehr in der JSON sind, löschen
@@ -140,7 +135,7 @@ def update_player_positions(db_game: Game, players_json: list[dict]):
         name = p_json.get("@name")
         player_obj = session.query(Player).filter_by(name=name).first()
         if not player_obj:
-            player_obj = get_or_create_player(p_json)
+            player_obj = get_or_create_player(session, p_json)
 
         points = nested_get(p_json, ["@score"], float) or 0.0
         win = (p_json.get("@win") == "1")
@@ -177,7 +172,7 @@ def update_player_positions(db_game: Game, players_json: list[dict]):
             )
 
 
-def update_or_create_game(my_game: dict, boardgame_obj: Boardgame, location_obj: Location) -> Game:
+def update_or_create_game(session: Session, my_game: dict, boardgame_obj: Boardgame, location_obj: Location) -> Game:
     """
     Erstellt oder aktualisiert ein Game anhand eines JSON-Eintrags.
     Loggt nur INFO, wenn sich wirklich Daten geändert haben.
@@ -237,7 +232,7 @@ def update_or_create_game(my_game: dict, boardgame_obj: Boardgame, location_obj:
     return db_game
 
 
-def update_db(from_api: bool, save_file=False):
+def update_db(from_api: bool, save_file=False) -> dict:
     """
     Aktualisiert die Datenbank mithilfe der JSON-Spieleliste.
     1. Boardgames updaten/erstellen.
@@ -246,7 +241,7 @@ def update_db(from_api: bool, save_file=False):
     4. Einmal am Ende committen.
     """
 
-    save_path = "data/example/example_plays.json"
+    save_path = cfg.EXAMPLE_PLAYS_JSON
 
     # 1) Daten holen
     if from_api:
@@ -261,17 +256,42 @@ def update_db(from_api: bool, save_file=False):
             my_games = json.load(file)
 
     logger.info(f"Verarbeite {len(my_games)} Spiele aus der JSON-Datei")
-    
-    # 2) Boardgames aktualisieren/erstellen
-    boardgames_dict = get_boardgames(my_games)
 
-    # 3) Alte Games löschen (die nicht mehr in der JSON sind)
+    engine = get_db_engine()
+    logger.info(f"Datenbank URL {engine.url} wird verwendet")
+    # Legt nur fehlende Tabellen an (Erstinstallation laut README), bestehende Tabellen bleiben unverändert
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        return sync_games(session, my_games)
+
+
+class EmptySourceError(RuntimeError):
+    """BGG lieferte keine einzige Partie, obwohl die Datenbank Partien enthält."""
+
+
+def sync_games(session: Session, my_games: list[dict]) -> dict:
+    """Gleicht die Datenbank mit der JSON-Spieleliste ab und committet am Ende einmal.
+
+    Returns:
+        dict: Kennzahlen des Abgleichs (Partien gesamt, gelöscht)
+    """
     json_game_ids = set()
     for my_game in my_games:
         g_id = nested_get(my_game, ["@id"], int)
         if g_id:
             json_game_ids.add(g_id)
 
+    # Schutz vor Totalverlust (falscher Username, API-Änderung): vor dem ersten Schreibzugriff prüfen,
+    # da get_boardgames bereits committet. Einzelne gelöschte Partien werden normal übernommen.
+    if not json_game_ids and session.query(Game.id).first() is not None:
+        raise EmptySourceError("BGG lieferte 0 Partien, die Datenbank enthält aber Partien. Abbruch ohne Änderungen.")
+    deleted = 0
+
+    # 2) Boardgames aktualisieren/erstellen
+    boardgames_dict = get_boardgames(session, my_games)
+
+    # 3) Alte Games löschen (die nicht mehr in der JSON sind)
     all_db_games = session.query(Game).all()
     for db_game in all_db_games:
         if db_game.game_bgg_id not in json_game_ids:
@@ -281,12 +301,13 @@ def update_db(from_api: bool, save_file=False):
                 f"boardgame={db_game.boardgame.name if db_game.boardgame else 'None'}"
             )
             session.delete(db_game)
+            deleted += 1
 
     # 4) Alle Spiele aus der JSON -> anlegen oder updaten
     # Zuerst alle Locations sammeln und committen
     locations_to_commit = set()
     for my_game in my_games:
-        location_obj = get_location(my_game)
+        location_obj = get_location(session, my_game)
         locations_to_commit.add(location_obj)
     
     # Locations committen, damit sie gültige IDs haben
@@ -306,13 +327,13 @@ def update_db(from_api: bool, save_file=False):
             continue
 
         # Location aus JSON holen (bereits committet)
-        location_obj = get_location(my_game)
+        location_obj = get_location(session, my_game)
         
         logger.debug(f"Location für Spiel {my_game.get('@id', 'No ID')}: {location_obj.name if location_obj else 'None'}")
 
         # Game anlegen / updaten
         try:
-            db_game = update_or_create_game(my_game, boardgame_obj, location_obj)
+            db_game = update_or_create_game(session, my_game, boardgame_obj, location_obj)
         except Exception as e:
             logger.error(f"Fehler beim Erstellen/Updaten von Spiel {my_game.get('@id', 'No ID')}: {e}")
             logger.debug(f"Spiel-Daten: {my_game}")
@@ -323,18 +344,42 @@ def update_db(from_api: bool, save_file=False):
         if isinstance(players_json, dict):
             players_json = [players_json]
 
-        update_player_positions(db_game, players_json)
+        update_player_positions(session, db_game, players_json)
 
     # 5) Alles committen
     session.commit()
     logger.info("[DB-Update] abgeschlossen.")
+    return {"games_from_bgg": len(json_game_ids), "deleted": deleted}
+
+
+def run_with_status(status_file: str, **update_kwargs) -> bool:
+    """Führt update_db aus und schreibt das Ergebnis in `status_file` (wird im Admin-Dashboard angezeigt).
+
+    Returns:
+        bool: True bei Erfolg. Fehler werden geloggt und gespeichert, nicht weitergeworfen.
+    """
+    started = datetime.now()
+    status = {"started": started.isoformat(timespec="seconds")}
+    try:
+        status.update(update_db(**update_kwargs))
+        status["success"] = True
+    except Exception as e:
+        logger.exception("[DB-Update] fehlgeschlagen")
+        status.update(success=False, error=f"{type(e).__name__}: {e}")
+    status["finished"] = datetime.now().isoformat(timespec="seconds")
+    status["duration_s"] = round((datetime.now() - started).total_seconds(), 1)
+
+    previous = load_update_status(status_file)
+    # Zeitpunkt des letzten erfolgreichen Laufs merken, auch wenn der aktuelle fehlschlägt
+    status["last_success"] = status["finished"] if status["success"] else previous.get("last_success")
+    with open(status_file, "w", encoding=ENCODING) as file:
+        json.dump(status, file, indent=2, ensure_ascii=False)
+    return status["success"]
 
 
 if __name__ == "__main__":
-    from time import time
+    import sys
 
-    t_start = time()
-    update_db(from_api=True, save_file=False)
-    t_stop = time()
-    t_ges = round(t_stop - t_start, 4)
-    logger.info(f"[SUCCESS] Das Updaten/Erstellen der Datenbank dauerte {t_ges} sek")
+    ok = run_with_status(cfg.UPDATE_STATUS_JSON, from_api=True, save_file=False)
+    # Exit-Code != 0, damit cron/systemd den Fehler ebenfalls erkennen
+    sys.exit(0 if ok else 1)

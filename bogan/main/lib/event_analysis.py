@@ -1,12 +1,14 @@
-from bogan.utils import load_yaml, get_date, get_db_engine, DateFormat
+from sqlalchemy.orm import joinedload, selectinload
+
 import bogan.config as cfg
+from bogan.db.models import Game, Location, PlayerPos, db
+from bogan.utils import DateFormat, get_date, load_yaml
 
-from sqlalchemy.orm import Session
-from bogan.db.models import Game, Location
 
-engine = get_db_engine()
-
-events = load_yaml(cfg.EVENT_YAML)
+def get_event(event_name: str) -> dict | None:
+    """Liest das Event bei jedem Aufruf frisch aus der YAML, damit Änderungen im Admin-Bereich sofort wirken."""
+    events = load_yaml(cfg.EVENT_YAML) or {}
+    return events.get(event_name)
 
 
 def _normalize_player_filter(filter_value) -> list[str]:
@@ -30,71 +32,79 @@ def _normalize_player_filter(filter_value) -> list[str]:
     return []
 
 
-def get_game_list(event_name: str, mode: str) -> list[dict]:
-
-    event_dict = events[event_name]
-    # Create Filter for all games
-    location = event_dict.get("location")
+def query_event_games(event_dict: dict) -> list[Game]:
+    """Lädt alle Partien eines Events in einer Abfrage inkl. Brettspiel und Spielern (vermeidet N+1-Abfragen)."""
     datum_start = get_date(event_dict.get("datum_start"), DateFormat.YAML)
     datum_ende = get_date(event_dict.get("datum_ende"), DateFormat.YAML)
+    return (
+        db.session.query(Game)
+        .join(Location)
+        .filter(Game.datum >= datum_start, Game.datum <= datum_ende, Location.name == event_dict.get("location"))
+        .options(
+            joinedload(Game.boardgame),
+            selectinload(Game.player_pos).joinedload(PlayerPos.player),
+        )
+        .all()
+    )
+
+
+def get_game_list(event_dict: dict, mode: str, match_games: list[Game] | None = None) -> list[dict]:
+    """Bereitet die Partien eines Events für einen Ranking-Modus auf.
+    `match_games` kann übergeben werden, damit mehrere Modi dieselbe Abfrage nutzen."""
+
     ignored_players = _normalize_player_filter(event_dict.get("ignored_player"))
     included_players = _normalize_player_filter(event_dict.get("included_players"))
     included_players_set = set(included_players)
 
-    with Session(engine) as session:
-        match_games = (
-            session.query(Game)
-            .join(Location)
-            .filter(Game.datum >= datum_start, Game.datum <= datum_ende, Location.name == location)
-            .all()
-        )
-        spiele_list = []
-        for match in match_games:
-            spiel_dict = {}
-            spiel_dict["id"] = match.id  # Hinzugefügte Game ID
-            spiel_dict["datum"] = match.datum
-            spiel_dict["datum_fmt"] = match.datum.strftime("%d.%b %Y")
-            spiel_dict["boardgame"] = match.boardgame.name
-            spiel_dict["bgg_id"] = match.boardgame.bgg_id
-            spiel_dict["playtime"] = match.playtime
-            spiel_dict["game_bgg_id"] = match.game_bgg_id
-            spiel_dict["img_small"] = match.boardgame.img_small
+    if match_games is None:
+        match_games = query_event_games(event_dict)
+    spiele_list = []
+    for match in match_games:
+        spiel_dict = {}
+        spiel_dict["id"] = match.id  # Hinzugefügte Game ID
+        spiel_dict["datum"] = match.datum
+        spiel_dict["datum_fmt"] = match.datum.strftime("%d.%b %Y")
+        spiel_dict["boardgame"] = match.boardgame.name
+        spiel_dict["bgg_id"] = match.boardgame.bgg_id
+        spiel_dict["playtime"] = match.playtime
+        spiel_dict["game_bgg_id"] = match.game_bgg_id
+        spiel_dict["img_small"] = match.boardgame.img_small
+        
+        # Verwende die neue get_sorted_players Methode
+        players_data = match.get_sorted_players()
+
+        # Wenn included_players gesetzt ist, sind nur Spiele erlaubt,
+        # deren komplette Spielerliste in der Whitelist enthalten ist.
+        # In diesem Modus wird ignored_player bewusst nicht kombiniert.
+        if included_players:
+            game_player_names = {player["name"] for player in players_data}
+            if not game_player_names.issubset(included_players_set):
+                continue
+        elif ignored_players:
+            # Standardmodus: optional Spieler ausblenden, wenn nur ignored_player gesetzt ist.
+            players_data = [p for p in players_data if p["name"] not in ignored_players]
+        
+        # Filtere Spieler ohne Punkte heraus (falls gewünscht)
+        players_with_points = [player for player in players_data if player["punkte"] is not None]
+        
+        if players_with_points:
+            # TODO: wenn keine Playtime gesetzt, soll der Default Wert aus BGG genommen werden
+            match_playtime = (
+                match.playtime / 60 if match.playtime > 10 else 0.5
+            )  # wenn keine Match Playtime gesetzt wird 30min angenommen
             
-            # Verwende die neue get_sorted_players Methode
-            players_data = match.get_sorted_players()
+            spiel_dict["players"] = create_ranking(
+                players_with_points, mode=mode, playtime_hours=match_playtime, complexity=match.boardgame.weight
+            )
+        else:
+            spiel_dict["players"] = players_data
 
-            # Wenn included_players gesetzt ist, sind nur Spiele erlaubt,
-            # deren komplette Spielerliste in der Whitelist enthalten ist.
-            # In diesem Modus wird ignored_player bewusst nicht kombiniert.
-            if included_players:
-                game_player_names = {player["name"] for player in players_data}
-                if not game_player_names.issubset(included_players_set):
-                    continue
-            elif ignored_players:
-                # Standardmodus: optional Spieler ausblenden, wenn nur ignored_player gesetzt ist.
-                players_data = [p for p in players_data if p["name"] not in ignored_players]
-            
-            # Filtere Spieler ohne Punkte heraus (falls gewünscht)
-            players_with_points = [player for player in players_data if player["punkte"] is not None]
-            
-            if players_with_points:
-                # TODO: wenn keine Playtime gesetzt, soll der Default Wert aus BGG genommen werden
-                match_playtime = (
-                    match.playtime / 60 if match.playtime > 10 else 0.5
-                )  # wenn keine Match Playtime gesetzt wird 30min angenommen
-                
-                spiel_dict["players"] = create_ranking(
-                    players_with_points, mode=mode, playtime_hours=match_playtime, complexity=match.boardgame.weight
-                )
-            else:
-                spiel_dict["players"] = players_data
+        spiele_list.append(spiel_dict)
 
-            spiele_list.append(spiel_dict)
+    # Spiele nach Datum sortieren -> neuestes Spiel zuerst
+    spiele_list = sorted(spiele_list, key=lambda x: x["datum"], reverse=True)
 
-        # Spiele nach Datum sortieren -> neuestes Spiel zuerst
-        spiele_list = sorted(spiele_list, key=lambda x: x["datum"], reverse=True)
-
-        return spiele_list
+    return spiele_list
 
 
 def create_ranking(players, mode='default', playtime_hours=1, complexity=1):
@@ -168,16 +178,16 @@ def create_ranking(players, mode='default', playtime_hours=1, complexity=1):
     return players
 
 
-def prepare_ranking_table(game_list, event_name):
+def prepare_ranking_table(game_list, event_dict: dict):
     """
     Bereitet die Ranking-Daten basierend auf der Spielerliste und ignorierten Spielern vor.
 
     :param game_list: Liste der Spiele mit Spieler- und Punktedaten
-    :param ignored_players: Liste der zu ignorierenden Spieler
+    :param event_dict: Event-Konfiguration aus der YAML (inkl. Spielerfilter)
     :return: Sortiertes Ranking-Dictionary
     """
-    ignored_players = _normalize_player_filter(events[event_name].get("ignored_player"))
-    included_players = _normalize_player_filter(events[event_name].get("included_players"))
+    ignored_players = _normalize_player_filter(event_dict.get("ignored_player"))
+    included_players = _normalize_player_filter(event_dict.get("included_players"))
     ranking = {}
     
     for game in game_list:
@@ -218,17 +228,18 @@ def prepare_ranking_table(game_list, event_name):
     return sorted_ranking
 
 
-def prepare_all_rankings(event_name: str) -> dict:
+def prepare_all_rankings(event_dict: dict) -> dict:
     """
     Bereitet alle drei Rankings (default, playtime, complexity) auf einmal vor.
     
-    :param event_name: Name des Events
+    :param event_dict: Event-Konfiguration aus der YAML (siehe get_event)
     :return: Dictionary mit allen Rankings und Game-Listen
     """
-    # Alle drei Game-Listen auf einmal holen
-    game_list_default = get_game_list(event_name, mode="default")
-    game_list_playtime = get_game_list(event_name, mode="playtime")
-    game_list_complexity = get_game_list(event_name, mode="complexity")
+    # Partien einmal laden und für alle drei Modi verwenden
+    match_games = query_event_games(event_dict)
+    game_list_default = get_game_list(event_dict, mode="default", match_games=match_games)
+    game_list_playtime = get_game_list(event_dict, mode="playtime", match_games=match_games)
+    game_list_complexity = get_game_list(event_dict, mode="complexity", match_games=match_games)
     
     # Max Positions berechnen
     max_positions = max(
@@ -238,9 +249,9 @@ def prepare_all_rankings(event_name: str) -> dict:
     )
     
     # Alle Rankings berechnen
-    ranking_default = prepare_ranking_table(game_list_default, event_name)
-    ranking_playtime = prepare_ranking_table(game_list_playtime, event_name)
-    ranking_complexity = prepare_ranking_table(game_list_complexity, event_name)
+    ranking_default = prepare_ranking_table(game_list_default, event_dict)
+    ranking_playtime = prepare_ranking_table(game_list_playtime, event_dict)
+    ranking_complexity = prepare_ranking_table(game_list_complexity, event_dict)
     
     return {
         "games": game_list_default,
@@ -252,5 +263,8 @@ def prepare_all_rankings(event_name: str) -> dict:
 
 
 if __name__ == "__main__":
-    for game in get_game_list("Mittwochsrunde 2025"):
-        print(game)
+    from bogan import create_app
+
+    with create_app().app_context():
+        for game in get_game_list(get_event("Mittwochsrunde 2025"), mode="default"):
+            print(game)

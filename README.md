@@ -45,6 +45,30 @@ source .venv/bin/activate
 uv run ".\bogan\db\update_db.py"
 ```
 
+Für den täglichen Abgleich mit BGG per Cronjob, z. B. jeden Morgen um 4 Uhr:
+
+```bash
+0 4 * * * cd /pfad/zu/bogan && uv run python bogan/db/update_db.py
+```
+
+Partien, die auf BGG gelöscht wurden, werden auch in der Datenbank gelöscht. Schlägt der Abruf bei BGG fehl, wird nichts geändert. Liefert BGG 0 Partien, obwohl die Datenbank Partien enthält, bricht das Update ebenfalls ohne Änderungen ab.
+
+Jeder Lauf schreibt sein Ergebnis nach `bogan/instance/update_status.json`. Das Admin-Dashboard zeigt den letzten Lauf an. Admins sehen auf jeder Seite eine Warnung, wenn das letzte Update fehlgeschlagen ist oder seit über 30 Stunden kein Update erfolgreich war (z. B. weil der Cronjob nicht läuft). Bei einem Fehler endet das Skript mit Exit-Code 1.
+
+### Tests ausführen
+
+```bash
+uv run pytest
+```
+
+### Datenbank-Migrationen
+
+Nach einem Update mit neuen Migrationen (`bogan/db/migrations/versions`):
+
+```bash
+uv run flask db upgrade
+```
+
 ### Anwendung starten
 
 ```bash
@@ -143,6 +167,8 @@ Das Admin-Interface bietet:
 - 📊 **Dashboard** - Systemstatistiken und Übersicht
 - 👥 **Benutzer-Verwaltung** - Benutzerrollen verwalten
 - 📅 **Event-Management** - Events erstellen, bearbeiten, löschen
+
+Events werden in `bogan/instance/events.yaml` gespeichert (nicht in Git). Beim ersten Start wird die Datei aus `bogan/events.yaml` angelegt; danach gilt nur noch die Datei in `instance/`. Neue Events also über das Admin-Interface anlegen, nicht mehr per Commit.
 - 💾 **Datenbank-Übersicht** - Tabelleninhalt anzeigen
 
 ### Benutzer-Features

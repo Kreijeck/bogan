@@ -4,11 +4,12 @@ Boardgame Ranking Calculator
 Berechnet Spieler-Rankings und Statistiken für einzelne Brettspiele.
 """
 
-from typing import List, Dict, Any
+from typing import Any
+
 from .event_analysis import create_ranking
 
 
-def calculate_player_ranking_with_modes(games: List, boardgame) -> Dict[str, Any]:
+def calculate_player_ranking_with_modes(games: list, boardgame) -> dict[str, Any]:
     """
     Berechnet alle drei Ranking-Modi für ein spezifisches Brettspiel.
     
@@ -122,7 +123,7 @@ def prepare_boardgame_ranking_table(game_list):
     return sorted_ranking
 
 
-def calculate_player_ranking(games: List) -> List[Dict[str, Any]]:
+def calculate_player_ranking(games: list) -> list[dict[str, Any]]:
     """
     Berechnet das Spieler-Ranking für ein spezifisches Brettspiel.
     
@@ -193,7 +194,7 @@ def calculate_player_ranking(games: List) -> List[Dict[str, Any]]:
     return ranking_data
 
 
-def get_boardgame_stats(games: List) -> Dict[str, Any]:
+def get_boardgame_stats(games: list) -> dict[str, Any]:
     """
     Berechnet allgemeine Statistiken für ein Brettspiel.
     
@@ -243,7 +244,7 @@ def get_boardgame_stats(games: List) -> Dict[str, Any]:
     }
 
 
-def get_player_count_stats(games: List) -> Dict[int, Dict[str, Any]]:
+def get_player_count_stats(games: list) -> dict[int, dict[str, Any]]:
     """
     Berechnet Statistiken gruppiert nach Spieleranzahl.
     
@@ -299,7 +300,7 @@ def get_player_count_stats(games: List) -> Dict[int, Dict[str, Any]]:
     return result
 
 
-def get_boardgame_insights(games: List) -> Dict[str, Any]:
+def get_boardgame_insights(games: list) -> dict[str, Any]:
     """
     Berechnet zusätzliche Insights für ein Brettspiel.
     
@@ -337,7 +338,7 @@ def get_boardgame_insights(games: List) -> Dict[str, Any]:
     }
 
 
-def calculate_win_statistics(games: List) -> List[Dict[str, Any]]:
+def calculate_win_statistics(games: list) -> list[dict[str, Any]]:
     """
     Berechnet Siege-Statistiken für alle Spieler eines Brettspiels.
     
@@ -386,7 +387,7 @@ def calculate_win_statistics(games: List) -> List[Dict[str, Any]]:
     return win_stats
 
 
-def calculate_player_statistics(games: List) -> List[Dict[str, Any]]:
+def calculate_player_statistics(games: list) -> list[dict[str, Any]]:
     """
     Berechnet detaillierte Statistiken für jeden Spieler eines Brettspiels.
     

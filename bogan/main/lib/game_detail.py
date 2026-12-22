@@ -5,12 +5,14 @@ This module contains functions for processing and formatting game detail data
 for display in the game detail template.
 """
 
-from typing import Dict, Any, List
+from typing import Any
+
 from sqlalchemy.orm import Session
+
 from bogan.db.models import Game
 
 
-def get_game_detail_data(game_id: int, session: Session) -> Dict[str, Any]:
+def get_game_detail_data(game_id: int, session: Session) -> dict[str, Any]:
     """
     Lädt und verarbeitet alle Daten für die Game Detail Seite.
     
@@ -100,7 +102,7 @@ def _format_playtime(playtime: int) -> str:
     return "Unbekannt"
 
 
-def _process_player_data(sorted_players: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _process_player_data(sorted_players: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Verarbeitet die Spieler-Daten für die Template-Anzeige.
     

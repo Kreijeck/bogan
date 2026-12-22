@@ -82,6 +82,7 @@
                                     <div class="buttons are-small">
                                         {% if user.role == 'user' %}
                                             <form action="{{ url_for('admin.change_user_role', user_id=user.id) }}" method="POST" style="display: inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <input type="hidden" name="role" value="admin">
                                                 <button class="button admin-btn-warning is-small" type="submit" onclick="return confirm('Benutzer {{ user.name }} zum Admin machen?')">
                                                     <span class="icon">
@@ -92,6 +93,7 @@
                                             </form>
                                         {% else %}
                                             <form action="{{ url_for('admin.change_user_role', user_id=user.id) }}" method="POST" style="display: inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <input type="hidden" name="role" value="user">
                                                 <button class="button admin-btn-primary is-small" type="submit" onclick="return confirm('Admin-Rechte von {{ user.name }} entfernen?')">
                                                     <span class="icon">
@@ -219,6 +221,7 @@
         </section>
         <footer class="modal-card-foot">
             <form id="delete-user-form" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="button admin-btn-danger" type="submit">
                     <span class="icon">
                         <i class="fas fa-trash"></i>

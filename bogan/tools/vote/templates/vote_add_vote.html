@@ -8,6 +8,7 @@
 
 <div class="box has-background-info-50">
     <form method="POST" action="#">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <label class="label">Name</label>
         <input class="input is-medium has-background-info-20 has-text-info-20-invert" type="text" name="name"

@@ -1,17 +1,19 @@
-import os
+import json
 import logging
-from typing import Union, Optional, Any
-from sqlalchemy import create_engine
-import yaml
-from datetime import datetime
+import os
+import shutil
+from datetime import datetime, timedelta
 from enum import Enum
+from functools import lru_cache
+from typing import Any
+
+import yaml
+from sqlalchemy import create_engine
+
 from bogan.config import logger_cfg
 
 
-
-
-
-def nested_get(nested_input: Union[dict, list], keys: list, cast_type: Optional[type] = None) -> Any:
+def nested_get(nested_input: dict | list, keys: list, cast_type: type | None = None) -> Any:
     """Utility function to get a value from a nested dictionary with a default value and optional type casting.
 
     Args:
@@ -53,7 +55,9 @@ def nested_get(nested_input: Union[dict, list], keys: list, cast_type: Optional[
     return cast_type(nested_input) if cast_type else nested_input
 
 
+@lru_cache(maxsize=1)
 def get_db_engine():
+    """Engine für Skripte außerhalb von Flask (z.B. update_db, create_admin); einmal pro Prozess erstellt."""
     import bogan.config as cfg
 
     # wenn lokale datenbank verwendet wird, erstelle Ordnerstruktur
@@ -75,10 +79,40 @@ def save_yaml(yaml_file: str, data: Any) -> None:
         yaml.safe_dump(data, stream, default_flow_style=False, allow_unicode=True, sort_keys=False)
 
 
+def ensure_event_file(event_yaml: str, default_yaml: str) -> None:
+    """Legt die bearbeitbare Event-Datei beim ersten Start als Kopie der Repo-Datei an.
+    Danach wird sie nicht mehr überschrieben, damit Änderungen aus dem Admin-Bereich erhalten bleiben."""
+    if not os.path.exists(event_yaml):
+        os.makedirs(os.path.dirname(event_yaml), exist_ok=True)
+        shutil.copyfile(default_yaml, event_yaml)
+
+
+def load_update_status(status_file: str) -> dict:
+    """Status des letzten DB-Updates (geschrieben von update_db.run_with_status); leer, falls noch kein Lauf."""
+    try:
+        with open(status_file, "r", encoding="utf-8") as stream:
+            return json.load(stream)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def update_status_problem(status: dict, max_age_hours: int = 30) -> str | None:
+    """Liefert eine Warnung, wenn der letzte Lauf fehlschlug oder seit `max_age_hours` kein Lauf erfolgreich war
+    (erkennt auch einen nicht mehr laufenden Cronjob)."""
+    if not status:
+        return "Es wurde noch kein DB-Update protokolliert."
+    if not status.get("success"):
+        return f"Das letzte DB-Update ist fehlgeschlagen: {status.get('error', 'unbekannter Fehler')}"
+    last_success = status.get("last_success")
+    if not last_success or datetime.now() - datetime.fromisoformat(last_success) > timedelta(hours=max_age_hours):
+        return f"Seit über {max_age_hours} Stunden kein erfolgreiches DB-Update (läuft der Cronjob?)."
+    return None
+
+
 class DateFormat(Enum):
     DEFAULT = "%Y-%m-%d"
     YAML = "%d.%m.%Y"
-    BGG = "%Y-%m-%d"
+    BGG = "%Y-%m-%d"  # noqa: PIE796 - intended alias of DEFAULT
 
 
 def get_date(date_str, from_source: DateFormat = DateFormat.DEFAULT):
@@ -97,7 +131,7 @@ class Logger:
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
-            cls._instance = super(Logger, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
         return cls._instance
 
     def __init__(self):
