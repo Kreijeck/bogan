@@ -49,6 +49,209 @@
   </div>
 </section>
 
+{% if year_review %}
+{% set r = year_review %}
+<!-- Jahresrückblick -->
+<section class="section" id="jahresrueckblick">
+  <div class="container">
+    <h1 class="title is-2 has-text-centered collapsible-header" data-target="year-review-section">
+      <span class="icon-text">
+        <span class="icon has-text-primary">
+          <i class="fas fa-calendar-check"></i>
+        </span>
+        <span>Jahresrückblick {{ r.year }}</span>
+        <span class="icon collapse-icon">
+          <i class="fas fa-chevron-up"></i>
+        </span>
+      </span>
+    </h1>
+    {% if review_years|length > 1 %}
+    <div class="buttons is-centered mb-5">
+      {% for y in review_years %}
+      <a href="{{ url_for('main.index', jahr=y) }}#jahresrueckblick"
+         class="button is-small {% if y == r.year %}is-primary{% else %}is-light{% endif %}">{{ y }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div id="year-review-section" class="collapsible-content">
+      <!-- Kennzahlen -->
+      <div class="box year-review-numbers">
+        <div class="columns is-multiline is-mobile">
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Partien</p>
+            <p class="title">{{ r.total_games }}</p>
+            {% if r.change_percent is not none %}
+            <p class="is-size-7 {% if r.change_percent >= 0 %}has-text-success{% else %}has-text-danger{% endif %}">
+              {{ '%+d'|format(r.change_percent) }} % zu {{ r.year - 1 }}
+            </p>
+            {% endif %}
+          </div>
+        </div>
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Spielstunden</p>
+            <p class="title">{{ r.total_hours }}</p>
+          </div>
+        </div>
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Spieletage</p>
+            <p class="title">{{ r.play_days }}</p>
+          </div>
+        </div>
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Verschiedene Spiele</p>
+            <p class="title">{{ r.distinct_boardgames }}</p>
+          </div>
+        </div>
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Neue Spiele</p>
+            <p class="title">{{ r.new_boardgames|length }}</p>
+          </div>
+        </div>
+        <div class="column is-half-mobile is-one-third-tablet is-2-desktop has-text-centered">
+          <div>
+            <p class="heading">Aktive Spieler</p>
+            <p class="title">{{ r.active_players }}</p>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      {# Einträge der Top-Listen; `rank` wird übergeben, da die Liste auf sichtbar + aufklappbar aufgeteilt ist #}
+      {% macro boardgame_item(bg, rank) %}
+      <article class="media">
+        {% if bg.img_small %}
+        <figure class="media-left">
+          <p class="image is-48x48"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></p>
+        </figure>
+        {% endif %}
+        <div class="media-content">
+          <a href="{{ url_for('main.show_boardgame', boardgame_id=bg.bgg_id) }}"><strong>{{ rank }}. {{ bg.name }}</strong></a>
+          <p class="is-size-7">{{ bg.count }} Partien</p>
+        </div>
+      </article>
+      {% endmacro %}
+      {% macro player_item(p, rank) %}
+      <p class="mb-2">
+        <a href="{{ url_for('main.show_player', player_name=p.name) }}"><strong>{{ rank }}. {{ p.name }}</strong></a>
+        <span class="tag is-info is-light ml-1">{{ p.count }} Partien</span>
+      </p>
+      {% endmacro %}
+      {% macro winner_item(p, rank) %}
+      <p class="mb-2">
+        <a href="{{ url_for('main.show_player', player_name=p.name) }}"><strong>{{ rank }}. {{ p.name }}</strong></a>
+        <span class="tag winner-tag ml-1">{{ p.wins }} Siege</span>
+        <span class="is-size-7 has-text-grey">({{ p.win_rate }} %)</span>
+      </p>
+      {% endmacro %}
+      {% macro new_game_item(bg) %}
+      <div class="column is-4 has-text-centered">
+        <a href="{{ url_for('main.show_boardgame', boardgame_id=bg.bgg_id) }}" title="{{ bg.name }}">
+          {% if bg.img_small %}
+          <figure class="image is-64x64 is-inline-block"><img src="{{ bg.img_small }}" alt="{{ bg.name }}" loading="lazy"></figure>
+          {% endif %}
+          <p class="is-size-7">{{ bg.name }}</p>
+        </a>
+      </div>
+      {% endmacro %}
+      {% set top_n = 3 %}
+
+      <div class="columns is-multiline">
+        <!-- Meistgespielte Spiele -->
+        <div class="column is-one-third">
+          <div class="box year-review-box">
+            <h3 class="title is-5">🎲 Meistgespielt</h3>
+            {% for bg in r.top_boardgames[:top_n] %}{{ boardgame_item(bg, loop.index) }}{% endfor %}
+            {% if r.top_boardgames|length > top_n %}
+            <details class="year-review-more">
+              <summary>Alle {{ r.top_boardgames|length }} Spiele anzeigen</summary>
+              {% for bg in r.top_boardgames[top_n:] %}{{ boardgame_item(bg, loop.index + top_n) }}{% endfor %}
+            </details>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Aktivste Spieler -->
+        <div class="column is-one-third">
+          <div class="box year-review-box">
+            <h3 class="title is-5">🔥 Am häufigsten dabei</h3>
+            {% for p in r.top_players[:top_n] %}{{ player_item(p, loop.index) }}{% endfor %}
+            {% if r.top_players|length > top_n %}
+            <details class="year-review-more">
+              <summary>Alle {{ r.top_players|length }} Spieler anzeigen</summary>
+              {% for p in r.top_players[top_n:] %}{{ player_item(p, loop.index + top_n) }}{% endfor %}
+            </details>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Meiste Siege -->
+        <div class="column is-one-third">
+          <div class="box year-review-box">
+            <h3 class="title is-5">🏆 Meiste Siege</h3>
+            {% for p in r.top_winners[:top_n] %}{{ winner_item(p, loop.index) }}{% endfor %}
+            {% if r.top_winners|length > top_n %}
+            <details class="year-review-more">
+              <summary>Alle {{ r.top_winners|length }} Spieler anzeigen</summary>
+              {% for p in r.top_winners[top_n:] %}{{ winner_item(p, loop.index + top_n) }}{% endfor %}
+            </details>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Rekorde -->
+        <div class="column is-half">
+          <div class="box year-review-box">
+            <h3 class="title is-5">📈 Rekorde</h3>
+            <p class="mb-2">
+              <strong>Aktivster Monat:</strong> {{ r.busiest_month.name }} ({{ r.busiest_month.count }} Partien)
+              <br>
+              <a href="{{ url_for('main.show_all_games', jahr=r.year, monat=r.busiest_month.number) }}" class="is-size-7">
+                Alle {{ r.busiest_month.count }} Partien im {{ r.busiest_month.name }} anzeigen →
+              </a>
+            </p>
+            {% if r.longest_game %}
+            <p class="mb-2">
+              <strong>Längste Partie:</strong>
+              <a href="{{ url_for('main.show_game', game_id=r.longest_game.game_id) }}">{{ r.longest_game.boardgame }}</a>
+              mit {{ r.longest_game.minutes }} min ({{ r.longest_game.datum_fmt }})
+            </p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Neu entdeckte Spiele -->
+        <div class="column is-half">
+          <div class="box year-review-box">
+            <h3 class="title is-5">✨ Neu entdeckt ({{ r.new_boardgames|length }})</h3>
+            {% if r.new_boardgames %}
+            <div class="columns is-multiline is-mobile">
+              {% for bg in r.new_boardgames[:6] %}{{ new_game_item(bg) }}{% endfor %}
+            </div>
+            {% if r.new_boardgames|length > 6 %}
+            <details class="year-review-more">
+              <summary>Alle {{ r.new_boardgames|length }} neuen Spiele anzeigen</summary>
+              <div class="columns is-multiline is-mobile mt-2">
+                {% for bg in r.new_boardgames[6:] %}{{ new_game_item(bg) }}{% endfor %}
+              </div>
+            </details>
+            {% endif %}
+            {% else %}
+            <p>In diesem Jahr kamen keine neuen Spiele dazu.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 <!-- Statistik-Sektion mit letzten Spielen -->
 <section class="section">
   <div class="container">

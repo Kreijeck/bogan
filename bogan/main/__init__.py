@@ -1,4 +1,5 @@
-from datetime import datetime
+import calendar
+from datetime import date, datetime
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -20,6 +21,12 @@ from bogan.main.lib.fetch_db import (
 )
 from bogan.main.lib.game_detail import get_game_detail_data
 from bogan.main.lib.player_stats import get_all_players, get_player_stats
+from bogan.main.lib.year_review import (
+    GERMAN_MONTHS,
+    available_years,
+    default_review_year,
+    get_year_review,
+)
 from bogan.utils import Logger, load_yaml
 
 logger = Logger().setup_logger(__file__)
@@ -87,8 +94,21 @@ def index():
     
     # Erstelle zusätzlich eine nach Namen sortierte Liste für die Navigation
     events_nav = sorted(events_data, key=lambda x: x['name'])
-    
-    return render_template("index.html", latest_games=games_data, events=events_nav)
+
+    # Jahresrückblick: Jahr per ?jahr=YYYY wählbar, sonst laufendes Jahr (im Januar das Vorjahr)
+    review_years = available_years(session)
+    review_year = request.args.get("jahr", type=int)
+    if review_year not in review_years:
+        review_year = default_review_year(date.today(), review_years)
+    year_review = get_year_review(session, review_year) if review_year else None
+
+    return render_template(
+        "index.html",
+        latest_games=games_data,
+        events=events_nav,
+        year_review=year_review,
+        review_years=review_years,
+    )
 
 
 @main.route("/profile")
@@ -225,16 +245,23 @@ def show_boardgame(boardgame_id: str):
 
 @main.route("/games", methods=["GET"])
 def show_all_games():
-    """Zeigt eine Übersicht aller gespielten Partien."""
+    """Zeigt eine Übersicht aller gespielten Partien, optional gefiltert auf einen Monat (?jahr=YYYY&monat=M)."""
     session = db.session
     # Hole alle Spiele mit den nötigen Joins
-    games = (
+    query = (
         session.query(Game)
         .join(Boardgame)
         .join(Location)
         .order_by(Game.datum.desc())  # Neueste zuerst
-        .all()
     )
+
+    month_filter = None
+    year, month = request.args.get("jahr", type=int), request.args.get("monat", type=int)
+    if year and month and 1 <= month <= 12 and 1 <= year <= 9999:
+        last_day = calendar.monthrange(year, month)[1]
+        query = query.filter(Game.datum >= date(year, month, 1), Game.datum <= date(year, month, last_day))
+        month_filter = f"{GERMAN_MONTHS[month - 1]} {year}"
+    games = query.all()
     
     # Konvertiere zu Dictionary für Template
     games_data = []
@@ -254,7 +281,7 @@ def show_all_games():
             'location': game.location.name
         })
 
-    return render_template("games_overview.html", games=games_data)
+    return render_template("games_overview.html", games=games_data, month_filter=month_filter)
 
 
 @main.route("/boardgames", methods=["GET"])    

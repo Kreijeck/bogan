@@ -2931,3 +2931,23 @@
         height: 10px;
     }
 }
+/* Jahresrückblick (Startseite) */
+.year-review-box {
+  height: 100%;
+}
+
+.year-review-numbers .title {
+  margin-bottom: 0.25rem;
+}
+
+.year-review-more summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
+  opacity: 0.85;
+}
+
+.year-review-more[open] summary {
+  margin-bottom: 0.75rem;
+}

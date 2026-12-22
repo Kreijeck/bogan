@@ -2,6 +2,7 @@
 
 ## Current Version
 
+- feat: Jahresrückblick auf der Startseite (Kennzahlen, aufklappbare Top-Listen für meistgespielte Spiele, aktivste Spieler, meiste Siege und neu entdeckte Spiele, Rekorde; Jahr per `?jahr=YYYY` wählbar)
 - fix: Admin-Bereich nur noch unter `/admin` (doppelte Routen/Templates in `auth` entfernt)
 - fix: neue Events sind ohne Neustart verfügbar, unbekannte Events liefern 404
 - security: `SIGNUP_SECRET` und `FLASK_SECRET_KEY` sind Pflicht, kein Standard-Secret mehr
