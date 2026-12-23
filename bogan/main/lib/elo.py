@@ -73,7 +73,8 @@ def _rated_positions(game: Game, ignored: set[str]) -> dict[str, int] | None:
 
 
 def compute_elo(games: list[Game]) -> list[EloEntry]:
-    """Berechnet die Elo-Wertung über `games` (chronologisch) und liefert die Spieler absteigend nach Wertung."""
+    """Berechnet die Elo-Wertung über `games` (chronologisch) und liefert die Spieler absteigend nach Wertung,
+    vorläufige Wertungen stehen hinter allen anderen."""
     ignored = set(cfg.IGNORED_PLAYERS)
     entries: dict[str, EloEntry] = {}
 
@@ -94,7 +95,7 @@ def compute_elo(games: list[Game]) -> list[EloEntry]:
             entry.last_change = change
             entry.last_played = game.datum
 
-    return sorted(entries.values(), key=lambda e: (-e.rating, e.name))
+    return sorted(entries.values(), key=lambda e: (e.provisional, -e.rating, e.name))
 
 
 def elo_per_boardgame(games: list[Game], min_plays: int = MIN_BOARDGAME_PLAYS, top_n: int = 3) -> list[dict]:

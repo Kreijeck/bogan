@@ -2,6 +2,8 @@
 
 ## Current Version
 
+## 0.12.0
+
 - feat: Elo-Rangliste (`/elo`, Navigation „Elo“) mit Top 3 je Brettspiel (durchsuchbar) für alle Spiele mit mehr als 5 gewerteten Partien, Elo je Brettspiel auf der Brettspiel-Seite; Koop- und Solo-Partien werden nicht gewertet
 - feat: Jahresrückblick auf der Startseite (Kennzahlen, aufklappbare Top-Listen für meistgespielte Spiele, aktivste Spieler, meiste Siege und neu entdeckte Spiele, Rekorde mit Link zu den Partien des aktivsten Monats; Jahr per `?jahr=YYYY` wählbar)
 - fix: Admin-Bereich nur noch unter `/admin` (doppelte Routen/Templates in `auth` entfernt)
@@ -19,6 +21,7 @@
 - fix: `update_db` löscht nichts, wenn BGG 0 Partien liefert, die Datenbank aber Partien enthält
 - feat: Status des täglichen DB-Updates im Admin-Dashboard; Warnung für Admins bei Fehlern oder wenn seit über 30 h kein Update erfolgreich war
 - feat: Testsuite mit pytest (`uv run pytest`)
+- feat: `scripts/run_update_db.sh` sichert Datenbank und `events.yaml` einmal täglich (14 Stände)
 - change: Events liegen in `bogan/instance/events.yaml` (nicht mehr in Git), Startwert aus `bogan/events.yaml`
 - fix: alle Pfade (Events, Logs, Migrationen) unabhängig vom Arbeitsverzeichnis
 - perf: Event-Seiten laden alle Partien in einer Abfrage (max. 2 statt bis zu 516 Queries)
