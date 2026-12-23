@@ -53,6 +53,18 @@ Für den täglichen Abgleich mit BGG per Cronjob, z. B. jeden Morgen um 4 Uhr:
 
 Das Skript kann auch manuell gestartet werden. Es aktualisiert die Datenbank des Klons, in dem es liegt, und verhindert parallele Läufe im selben Klon.
 
+#### Sicherungen
+
+Vor dem ersten Update des Tages sichert das Skript die SQLite-Datenbank und `events.yaml` nach `bogan/instance/backups/`. Aufgehoben werden je die letzten 14 Tagesstände. Schlägt die Sicherung fehl, wird nicht aktualisiert. Bei `DB2USE=server` wird die Datenbank nicht gesichert. Die Sicherungen liegen auf demselben Rechner, gegen einen Plattenausfall hilft nur eine zusätzliche Kopie auf einem anderen Gerät.
+
+Wiederherstellen (Beispiel Produktivsystem, im Projektordner):
+
+```bash
+sudo systemctl stop bogan-gunicorn.service
+cp bogan/instance/backups/bogan_app_JJJJ-MM-TT.db bogan/instance/bogan_app.db
+sudo systemctl start bogan-gunicorn.service
+```
+
 Partien, die auf BGG gelöscht wurden, werden auch in der Datenbank gelöscht. Schlägt der Abruf bei BGG fehl, wird nichts geändert. Liefert BGG 0 Partien, obwohl die Datenbank Partien enthält, bricht das Update ebenfalls ohne Änderungen ab.
 
 Jeder Lauf schreibt sein Ergebnis nach `bogan/instance/update_status.json`. Das Admin-Dashboard zeigt den letzten Lauf an. Admins sehen auf jeder Seite eine Warnung, wenn das letzte Update fehlgeschlagen ist oder seit über 30 Stunden kein Update erfolgreich war (z. B. weil der Cronjob nicht läuft). Bei einem Fehler endet das Skript mit Exit-Code 1.
