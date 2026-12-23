@@ -65,6 +65,10 @@ def index():
         # Hole die sortierten Spieler
         sorted_players = game.get_sorted_players()
         winner = sorted_players[0] if sorted_players else None
+        lost = bool(winner) and not winner['win']
+        winner_name = winner['name'] if winner else 'Unbekannt'
+        if lost:
+            winner_name = 'Verloren' if winner['koop'] else 'Kein Sieger'
         
         games_data.append({
             'datum': game.datum,
@@ -74,7 +78,8 @@ def index():
             'img_small': game.boardgame.img_small,
             'location': game.location.name,
             'player_count': len(game.player_pos),
-            'winner': winner['name'] if winner else 'Unbekannt',
+            'winner': winner_name,
+            'lost': lost,
             'playtime': game.playtime
         })
 

@@ -96,7 +96,7 @@ def get_year_review(session: Session, year: int) -> dict | None:
             if player["name"] in ignored:
                 continue
             plays_per_player[player["name"]] += 1
-            if player["position"] == 1:
+            if player["win"]:
                 wins_per_player[player["name"]] += 1
 
     def boardgame_entry(boardgame_id: int, count: int) -> dict:

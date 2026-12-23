@@ -235,16 +235,29 @@
               </span>
               {% endif %}
             </h3>
+            {% if boardgame.koop %}
+            {% set winners = game.player_pos|selectattr('win')|list %}
+            <p class="has-text-info-50"><strong class="has-text-info-60">Ergebnis:</strong>
+              {% if not winners %}
+              <span class="tag is-danger">Verloren</span>
+              {% elif winners|length == game.player_pos|length %}
+              <span class="tag is-success">Gewonnen</span>
+              {% else %}
+              Gewonnen haben {{ winners|map(attribute='player.name')|join(', ') }}
+              {% endif %}
+            </p>
+            {% else %}
             <!-- Sieger -->
             <p class="has-text-info-50"><strong class="has-text-info-60">Sieger:</strong> 
               <a href="{{ url_for('main.show_player', player_name=game.player_pos[0].player.name) }}" class="has-text-primary player-link">
                 {{ game.player_pos[0].player.name }}
               </a>
             </p>
+            {% endif %}
             <p> <br> </p>
             <p><strong>Spieler (Punkte):</strong>
               {% for player in game.player_pos %}
-            <p> Pos {{ loop.index}}: 
+            <p> {% if not boardgame.koop %}Pos {{ loop.index}}:{% endif %}
               <strong>
                 <a href="{{ url_for('main.show_player', player_name=player.player.name) }}" class="has-text-primary player-link">
                   {{ player.player.name }}
@@ -428,7 +441,7 @@
                         <ul class="event-details-list">
                           {% for detail in data.details %}
                           <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                  }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                  }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                           </li>
                           {% endfor %}
                         </ul>
@@ -480,7 +493,7 @@
                         <ul class="event-details-list">
                           {% for detail in data.details %}
                           <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                  }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                  }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                           </li>
                           {% endfor %}
                         </ul>
@@ -532,7 +545,7 @@
                         <ul class="event-details-list">
                           {% for detail in data.details %}
                           <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                  }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                  }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                           </li>
                           {% endfor %}
                         </ul>
@@ -694,6 +707,7 @@
               <!-- Statistiken Grid -->
               <div class="player-stat-grid">
                 <!-- Durchschnittliche Platzierung -->
+                {% if not boardgame.koop %}
                 <div class="stat-item">
                   <div class="stat-icon">
                     <i class="fas fa-sort-numeric-down has-text-warning"></i>
@@ -704,6 +718,7 @@
                     <p class="stat-detail">von {{ "%.1f"|format(player_stat.avg_total_players) }}</p>
                   </div>
                 </div>
+                {% endif %}
                 
                 <!-- Durchschnittliche Punkte -->
                 <div class="stat-item">
@@ -742,6 +757,7 @@
               </div>
               
               <!-- Performance Indikator -->
+              {% if not boardgame.koop %}
               <div class="performance-indicator mt-4">
                 {% set performance = ((player_stat.avg_total_players - player_stat.avg_position) / (player_stat.avg_total_players - 1) * 100) if player_stat.avg_total_players > 1 else 0 %}
                 <div class="performance-bar-container" 
@@ -750,6 +766,7 @@
                   <span class="performance-text-overlay">{{ "%.0f"|format(performance) }}% Performance</span>
                 </div>
               </div>
+              {% endif %}
             </div>
           </div>
         {% endfor %}

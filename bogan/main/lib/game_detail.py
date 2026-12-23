@@ -124,7 +124,8 @@ def _process_player_data(sorted_players: list[dict[str, Any]]) -> list[dict[str,
             'name': player_info['name'],
             'points': player_info.get('punkte', 0),
             'role': player_info.get('role'),
-            'is_winner': i == 1,
+            'koop': player_info['koop'],
+            'is_winner': player_info['win'],
             'position_suffix': _get_position_suffix(i)
         }
         processed_players.append(player_data)

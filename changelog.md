@@ -2,6 +2,8 @@
 
 ## Current Version
 
+- fix: verlorene Koop-Partien (kein Gewinner) werden nicht mehr als Sieg für alle gewertet; Siege werden überall über das Gewinner-Kennzeichen der Partie gezählt, bei Koop-Spielen wird „Gewonnen“/„Verloren“ statt einer Platzierung angezeigt, und sie fließen nicht in die Ø Position der Spieler ein
+
 ## 0.13.0
 
 - feat: Rollen-Statistik auf der Brettspiel-Seite (Siegquote, Ø Platz und Ø Punkte je Rolle/Fraktion, insgesamt und je Spieler) für die Spiele in `ROLE_BOARDGAME_IDS` (`bogan/config.py`); die Rolle kommt aus dem BGG-Feld `color`

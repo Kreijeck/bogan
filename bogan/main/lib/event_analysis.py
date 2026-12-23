@@ -1,7 +1,7 @@
 from sqlalchemy.orm import joinedload, selectinload
 
 import bogan.config as cfg
-from bogan.db.models import Game, Location, PlayerPos, db
+from bogan.db.models import Game, Location, PlayerPos, db, placement_label
 from bogan.utils import DateFormat, get_date, load_yaml
 
 
@@ -218,6 +218,7 @@ def prepare_ranking_table(game_list, event_dict: dict):
                 {
                     "game": game["boardgame"],
                     "position": player["position"],
+                    "placement": placement_label(player),
                     "points": player["ranking_point"],
                     "datum": game["datum_fmt"],
                 }

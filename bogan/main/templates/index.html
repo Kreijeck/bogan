@@ -301,9 +301,9 @@
 
               <div class="content">
                 <div class="tags are-small">
-                  <span class="tag winner-tag">
+                  <span class="tag {% if game.lost %}is-danger{% else %}winner-tag{% endif %}">
                     <span class="icon">
-                      <i class="fas fa-trophy"></i>
+                      <i class="fas {% if game.lost %}fa-times{% else %}fa-trophy{% endif %}"></i>
                     </span>
                     <span>{{ game.winner }}</span>
                   </span>

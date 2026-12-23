@@ -132,6 +132,13 @@ def rank_player_positions(player_positions) -> list[tuple["PlayerPos", int]]:
     return ranked
 
 
+def placement_label(player: dict) -> str:
+    """Ergebnis eines Eintrags aus Game.get_sorted_players() als Text."""
+    if player["koop"]:
+        return "Gewonnen" if player["win"] else "Verloren"
+    return f"Pos {player['position']}"
+
+
 class Location(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(128), unique=True)
@@ -176,6 +183,8 @@ class Game(db.Model):
         """
         rankings = self.get_player_rankings()
         
+        koop = bool(self.boardgame.koop)
+        
         players = []
         for player_pos in self.player_pos:
             players.append({
@@ -183,6 +192,7 @@ class Game(db.Model):
                 "punkte": player_pos.points,
                 "position": rankings[player_pos.player.name],
                 "win": player_pos.win,
+                "koop": koop,
                 "role": player_pos.role,
             })
         

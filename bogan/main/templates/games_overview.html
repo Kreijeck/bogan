@@ -59,9 +59,12 @@
                     </td>
                     <td>
                         <div class="players-list">
+                            {% if game.players and game.players[0].koop and not game.players[0].win %}
+                            <span class="tag is-danger mr-1 mb-1"><strong>Verloren</strong></span>
+                            {% endif %}
                             {% for player in game.players %}
-                            <span class="tag {% if player.position == 1 %}is-success{% elif player.position == 2 %}is-warning{% elif player.position == 3 %}is-info{% else %}is-light{% endif %} mr-1 mb-1">
-                                <strong>{{ player.position }}.</strong>
+                            <span class="tag {% if player.koop %}{{ 'is-success' if player.win else 'is-light' }}{% elif player.position == 1 %}is-success{% elif player.position == 2 %}is-warning{% elif player.position == 3 %}is-info{% else %}is-light{% endif %} mr-1 mb-1">
+                                {% if not player.koop %}<strong>{{ player.position }}.</strong>{% endif %}
                                 <a href="{{ url_for('main.show_player', player_name=player.name) }}" 
                                    class="has-text-inherit ml-1">
                                     {{ player.name }}

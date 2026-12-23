@@ -138,7 +138,9 @@
             <div class="media">
               <div class="media-left">
                 <div class="position-badge position-{{ player.position }}">
-                  {% if player.position == 1 %}
+                  {% if player.koop %}
+                    <i class="fas {{ 'fa-trophy' if player.is_winner else 'fa-times' }}"></i>
+                  {% elif player.position == 1 %}
                     <i class="fas fa-crown"></i>
                   {% elif player.position == 2 %}
                     <i class="fas fa-medal"></i>
@@ -157,7 +159,11 @@
                   </a>
                 </h3>
                 <p class="has-text-info-50">
+                  {% if player.koop %}
+                  <strong class="has-text-info-60">Ergebnis:</strong> {{ 'Gewonnen' if player.is_winner else 'Verloren' }}
+                  {% else %}
                   <strong class="has-text-info-60">Position:</strong> {{ player.position }}. Platz
+                  {% endif %}
                   {% if player.is_winner %}
                     <span class="tag is-success ml-2">
                       <span class="icon">
@@ -235,7 +241,9 @@
                      data-player="{{ player.name }}">
                   <div class="marker-content">
                     <div class="marker-rank">
-                      {% if player.position == 1 %}
+                      {% if player.koop %}
+                        <i class="fas {{ 'fa-trophy' if player.is_winner else 'fa-times' }}"></i>
+                      {% elif player.position == 1 %}
                         <i class="fas fa-crown"></i>
                       {% elif player.position == 2 %}
                         <i class="fas fa-medal"></i>
@@ -251,7 +259,7 @@
                   <div class="marker-tooltip">
                     <strong>{{ player.name }}</strong><br>
                     {{ player.points }} Punkte<br>
-                    Platz {{ player.position }}
+                    {% if player.koop %}{{ 'Gewonnen' if player.is_winner else 'Verloren' }}{% else %}Platz {{ player.position }}{% endif %}
                   </div>
                 </div>
               {% endfor %}

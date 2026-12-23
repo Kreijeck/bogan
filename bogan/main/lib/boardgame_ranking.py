@@ -6,6 +6,8 @@ Berechnet Spieler-Rankings und Statistiken für einzelne Brettspiele.
 
 from typing import Any
 
+from bogan.db.models import placement_label
+
 from .event_analysis import create_ranking
 
 
@@ -113,6 +115,7 @@ def prepare_boardgame_ranking_table(game_list):
                 {
                     "game": game["boardgame"],
                     "position": player["position"],
+                    "placement": placement_label(player),
                     "points": player["ranking_point"],
                     "datum": game["datum_fmt"],
                 }
@@ -159,7 +162,7 @@ def calculate_player_ranking(games: list) -> list[dict[str, Any]]:
             stats['total_points'] += points
             stats['positions'].append(position)
             
-            if position == 1:
+            if player_data['win']:
                 stats['wins'] += 1
             
             if stats['best_score'] is None or points > stats['best_score']:
@@ -358,10 +361,6 @@ def calculate_win_statistics(games: list) -> list[dict[str, Any]]:
         sorted_players = game.get_sorted_players()
         
         if sorted_players:
-            # Der erste Spieler in der sortierten Liste ist der Gewinner
-            winner = sorted_players[0]
-            winner_name = winner['name']
-            
             # Alle Spieler des Spiels durchgehen
             for player in sorted_players:
                 player_name = player['name']
@@ -377,7 +376,7 @@ def calculate_win_statistics(games: list) -> list[dict[str, Any]]:
                 player_stats[player_name]['total_games'] += 1
                 
                 # Sieg zählen falls Gewinner
-                if player_name == winner_name:
+                if player['win']:
                     player_stats[player_name]['wins'] += 1
     
     # Sortiere nach Anzahl Siege (absteigend)
@@ -425,7 +424,7 @@ def calculate_player_statistics(games: list) -> list[dict[str, Any]]:
             player_stats[player_name]['total_players_per_game'].append(players_in_game)
             
             # Sieg zählen
-            if game_player.position == 1:
+            if game_player.win:
                 player_stats[player_name]['wins'] += 1
     
     # Berechne finale Statistiken
