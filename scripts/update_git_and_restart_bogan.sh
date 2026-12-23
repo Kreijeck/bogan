@@ -23,6 +23,12 @@ git pull --ff-only origin "$branch" || fail "git pull fehlgeschlagen. Dienst wur
 echo "==> Aktualisiere Dependencies"
 uv sync --locked --no-dev || fail "uv sync fehlgeschlagen. Dienst wurde nicht neu gestartet."
 
+echo "==> Sichere Datenbank"
+uv run --no-sync python -m bogan.db.backup_db --vor-update || fail "Sicherung fehlgeschlagen. Datenbank unveraendert, Dienst wurde nicht neu gestartet."
+
+echo "==> Fuehre Datenbank-Migrationen aus"
+uv run --no-sync flask --app bogan db upgrade || fail "Migration fehlgeschlagen. Dienst wurde nicht neu gestartet. Sicherung liegt in bogan/instance/backups/."
+
 echo "==> Starte $SERVICE neu"
 if sudo systemctl restart "$SERVICE"; then
     echo "==> Pruefe $URL"

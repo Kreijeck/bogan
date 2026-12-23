@@ -210,6 +210,7 @@ function showTabContent(targetTab, tabPanes) {
  * @param {string} config.noResultsSelector - Selektor für "keine Ergebnisse" Element
  * @param {string} config.totalCountSelector - Selektor für Anzahl-Counter
  * @param {string} config.searchAttribute - Attribut für suchbaren Text (default: 'data-searchable')
+ * @param {string} config.itemLabel - Bezeichnung in der "keine Ergebnisse"-Meldung (default: 'Spieler')
  */
 function initializePlayerSearch(config) {
     const searchInput = document.getElementById(config.searchInputId);
@@ -222,6 +223,7 @@ function initializePlayerSearch(config) {
     const items = container.querySelectorAll(config.itemSelector);
     const totalItems = items.length;
     const searchAttribute = config.searchAttribute || 'data-searchable';
+    const itemLabel = config.itemLabel || 'Spieler';
 
     searchInput.addEventListener('input', function() {
         const searchTerm = this.value.toLowerCase().trim();
@@ -248,7 +250,7 @@ function initializePlayerSearch(config) {
             if (visibleCount === 0 && searchTerm !== '') {
                 const noResultsText = noResults.querySelector('#noResultsText');
                 if (noResultsText) {
-                    noResultsText.textContent = `Es wurden keine Spieler für "${searchTerm}" gefunden.`;
+                    noResultsText.textContent = `Es wurden keine ${itemLabel} für "${searchTerm}" gefunden.`;
                 }
                 noResults.style.display = '';
                 container.style.display = 'none';

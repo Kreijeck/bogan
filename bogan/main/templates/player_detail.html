@@ -195,7 +195,7 @@
             <div class="columns is-multiline" id="monthGamesGrid-{{ loop.index }}">
               {% for game in month_games %}
               <div class="column is-half-tablet is-one-third-desktop game-history-item" 
-                   data-searchable="{{ game.boardgame_name|lower }} {{ game.date_fmt }} {{ game.location|lower }} {{ month_games[0].month_display|lower }}">
+                   data-searchable="{{ game.boardgame_name|lower }} {{ game.date|datum_suche }} {{ game.location|lower }}">
                 <div class="box game-history-box {% if game.won %}game-won{% endif %}">
                   <div class="level is-mobile">
                     <div class="level-left">
@@ -262,7 +262,7 @@
         <div class="columns is-multiline" id="fallbackGamesGrid">
           {% for game in player_data.recent_games %}
           <div class="column is-half-tablet is-one-third-desktop game-history-item" 
-               data-searchable="{{ game.boardgame_name|lower }} {{ game.date_fmt }} {{ game.location|lower }}">
+               data-searchable="{{ game.boardgame_name|lower }} {{ game.date|datum_suche }} {{ game.location|lower }}">
             <div class="box game-history-box {% if game.won %}game-won{% endif %}">
               <div class="level is-mobile">
                 <div class="level-left">

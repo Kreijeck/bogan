@@ -192,104 +192,91 @@
   </div>
 </section>
 
-<!-- Detaillierte Spieler-Statistiken -->
-{% if player_stats %}
+<!-- Gespielte Partien -->
 <section class="section">
   <div class="container">
-    <h2 class="title is-4 collapsible-header" data-target="player-statistics">
+    <h2 class="title is-3 has-text-primary collapsible-header" data-target="game-history">
       <span class="icon-text">
-        <span class="icon">
-          <i class="fas fa-chart-line"></i>
+        <span class="icon has-text-primary">
+          <i class="fas fa-history"></i>
         </span>
-        <span>Detaillierte Spieler-Statistik</span>
+        <span>Gespielte Partien</span>
         <span class="icon collapse-icon">
           <i class="fas fa-chevron-up"></i>
         </span>
       </span>
     </h2>
     
-    <div id="player-statistics" class="collapsible-content">
-      <div class="columns is-multiline">
-        {% for player_stat in player_stats %}
-          <div class="column is-6-tablet is-4-desktop">
-            <div class="box player-stat-box" id="detailed-stats-{{ player_stat.player_name | replace(' ', '-') }}">
-              <!-- Spieler Header -->
-              <div class="player-stat-header">
-                <h4 class="title is-5 has-text-primary">
-                  <a href="{{ url_for('main.show_player', player_name=player_stat.player_name) }}" class="has-text-primary player-link">
-                    {{ player_stat.player_name }}
-                  </a>
-                </h4>
-                <span class="tag is-info">{{ player_stat.total_games }} Spiele</span>
-              </div>
-              
-              <!-- Statistiken Grid -->
-              <div class="player-stat-grid">
-                <!-- Durchschnittliche Platzierung -->
-                <div class="stat-item">
-                  <div class="stat-icon">
-                    <i class="fas fa-sort-numeric-down has-text-warning"></i>
-                  </div>
-                  <div class="stat-content">
-                    <p class="stat-label">Ø Platzierung</p>
-                    <p class="stat-value">{{ "%.1f"|format(player_stat.avg_position) }}</p>
-                    <p class="stat-detail">von {{ "%.1f"|format(player_stat.avg_total_players) }}</p>
-                  </div>
-                </div>
-                
-                <!-- Durchschnittliche Punkte -->
-                <div class="stat-item">
-                  <div class="stat-icon">
-                    <i class="fas fa-bullseye has-text-success"></i>
-                  </div>
-                  <div class="stat-content">
-                    <p class="stat-label">Ø Punkte</p>
-                    <p class="stat-value">{{ "%.1f"|format(player_stat.avg_points) }}</p>
-                  </div>
-                </div>
-                
-                <!-- Min/Max Punkte -->
-                <div class="stat-item">
-                  <div class="stat-icon">
-                    <i class="fas fa-arrows-alt-v has-text-info"></i>
-                  </div>
-                  <div class="stat-content">
-                    <p class="stat-label">Punktespanne</p>
-                    <p class="stat-value">{{ player_stat.min_points }} - {{ player_stat.max_points }}</p>
-                    <p class="stat-detail">{{ player_stat.max_points - player_stat.min_points }} Spanne</p>
-                  </div>
-                </div>
-                
-                <!-- Siege Quote -->
-                <div class="stat-item">
-                  <div class="stat-icon">
-                    <i class="fas fa-trophy has-text-warning"></i>
-                  </div>
-                  <div class="stat-content">
-                    <p class="stat-label">Siege</p>
-                    <p class="stat-value">{{ player_stat.wins }}</p>
-                    <p class="stat-detail">{{ "%.1f"|format(player_stat.wins / player_stat.total_games * 100) if player_stat.total_games > 0 else 0 }}%</p>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- Performance Indikator -->
-              <div class="performance-indicator mt-4">
-                {% set performance = ((player_stat.avg_total_players - player_stat.avg_position) / (player_stat.avg_total_players - 1) * 100) if player_stat.avg_total_players > 1 else 0 %}
-                <div class="performance-bar-container" 
-                     title="Performance basiert auf der durchschnittlichen Platzierung: Je besser die Platzierung im Verhältnis zur Anzahl der Mitspieler, desto höher die Performance. 100% = immer 1. Platz, 0% = immer letzter Platz">
-                  <div class="performance-bar" data-width="{{ performance }}"></div>
-                  <span class="performance-text-overlay">{{ "%.0f"|format(performance) }}% Performance</span>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div id="game-history" class="collapsible-content">
+      {% if games %}
+      <div class="field mb-5">
+        <label class="label">Live-Suche</label>
+        <div class="control">
+          <input id="gameHistorySearch" class="input" type="text"
+                 placeholder="Nach Datum oder Spieler suchen...">
+        </div>
+        <p class="help">Suche nach Spieler-Namen oder Datum (z.B. "Anna", "September", "03.2026" oder "2025"{% if missing_roles %} oder "Rollen fehlen"{% endif %}) – <span id="gameHistoryCount">{{ games|length }}</span> von {{ games|length }} Partien</p>
+      </div>
+      {% endif %}
+      <div id="gameHistoryGrid" class="columns is-multiline">
+        <!-- Alle gespielte Partien -->
+        {% for game in games %}
+        {% set game_missing_roles = missing_roles.get(game.id, []) %}
+        <div class="column is-half game-history-item" data-searchable="{{ game.datum|datum_suche }} {{ game.datum.strftime('%d.%b %Y')|lower if game.datum }} {% for pp in game.player_pos %}{{ pp.player.name|lower }} {% endfor %}{% if game_missing_roles %} rollen fehlen{% endif %}">
+          <article class="box">
+            <h3 class="title is-5">
+              <a href="{{ url_for('main.show_game', game_id=game.id) }}" class="has-text-primary game-link">
+                Partie vom {{ game.datum.strftime('%d.%b %Y') }}
+              </a>
+              {% if game_missing_roles %}
+              <span class="tag is-warning ml-2" title="Ohne Rolle: {{ game_missing_roles|join(', ') }}">
+                <span class="icon is-small"><i class="fas fa-exclamation-triangle"></i></span>
+                <span>Rollen fehlen</span>
+              </span>
+              {% endif %}
+            </h3>
+            <!-- Sieger -->
+            <p class="has-text-info-50"><strong class="has-text-info-60">Sieger:</strong> 
+              <a href="{{ url_for('main.show_player', player_name=game.player_pos[0].player.name) }}" class="has-text-primary player-link">
+                {{ game.player_pos[0].player.name }}
+              </a>
+            </p>
+            <p> <br> </p>
+            <p><strong>Spieler (Punkte):</strong>
+              {% for player in game.player_pos %}
+            <p> Pos {{ loop.index}}: 
+              <strong>
+                <a href="{{ url_for('main.show_player', player_name=player.player.name) }}" class="has-text-primary player-link">
+                  {{ player.player.name }}
+                </a>
+              </strong> ({{ player.points }} Punkte)
+              {% if role_stats is not none %}
+                {% if player.player.name in game_missing_roles %}
+                <span class="has-text-warning">– Rolle fehlt</span>
+                {% else %}
+                <span class="has-text-grey-light">– {{ player.role }}</span>
+                {% endif %}
+              {% endif %}
+            </p>
+            {% endfor %}
+            <p> <br> </p>
+            <p><strong>Spielzeit[min]</strong> {{ '-' if game.playtime < 15 else game.playtime }}</p>
+            <p><strong>Ort</strong> {{ game.location.name }}</p>
+
+          </article>
+        </div>
         {% endfor %}
+      </div>
+      <div id="gameHistoryNoResults" class="notification is-warning has-text-centered" style="display: none;">
+        <span class="icon">
+          <i class="fas fa-search"></i>
+        </span>
+        <strong>Keine Partien gefunden</strong><br>
+        <span id="noResultsText"></span>
       </div>
     </div>
   </div>
 </section>
-{% endif %}
 
 <!-- Elo-Wertung nur für dieses Brettspiel -->
 <section class="section">
@@ -564,60 +551,213 @@
 </section>
 {% endif %}
 
-<!-- Gespielte Partien -->
+<!-- Rollenstatistik (nur Spiele aus ROLE_BOARDGAME_IDS) -->
+{% if role_stats is not none %}
 <section class="section">
   <div class="container">
-    <h2 class="title is-3 has-text-primary collapsible-header" data-target="game-history">
+    <h2 class="title is-4 collapsible-header" data-target="role-statistics">
       <span class="icon-text">
-        <span class="icon has-text-primary">
-          <i class="fas fa-history"></i>
+        <span class="icon">
+          <i class="fas fa-theater-masks"></i>
         </span>
-        <span>Gespielte Partien</span>
+        <span>Rollen-Statistik</span>
+        <span class="icon collapse-icon">
+          <i class="fas fa-chevron-up"></i>
+        </span>
+      </span>
+    </h2>
+
+    <div id="role-statistics" class="collapsible-content">
+      {% if missing_roles %}
+      <div class="notification is-warning is-light">
+        <p class="mb-2">
+          <strong>{{ missing_roles|length }} von {{ games|length }} Partien ohne vollständige Rollen</strong>
+          – diese Spiele sind unvollständig.
+          <button type="button" class="button is-small is-warning ml-2"
+                  onclick="toggleElement('missing-roles-details')">Details</button>
+        </p>
+        <div id="missing-roles-details" class="tags" style="display: none;">
+          {% for game in games if game.id in missing_roles %}
+          <a class="tag is-warning" href="{{ url_for('main.show_game', game_id=game.id) }}"
+             title="Ohne Rolle: {{ missing_roles[game.id]|join(', ') }}">
+            {{ game.datum.strftime('%d.%m.%Y') if game.datum else 'ohne Datum' }}
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% if not role_stats %}
+      <div class="notification is-info is-light">Noch keine Rollen erfasst. Sie können optional in der App nachgetragen werden.</div>
+      {% else %}
+      <div class="box">
+        <div class="table-container">
+          <table class="table is-fullwidth is-striped is-hoverable">
+            <thead>
+              <tr>
+                <th>Rolle</th>
+                <th>Einsätze</th>
+                <th>Siege</th>
+                <th>Siegquote</th>
+                {% if not boardgame.koop %}<th>Ø Platz</th>{% endif %}
+                <th>Ø Punkte</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for role in role_stats %}
+              <tr>
+                <td><strong>{{ role.name }}</strong></td>
+                <td>{{ role.plays }}</td>
+                <td>{{ role.wins }}</td>
+                <td>{{ "%.0f"|format(role.win_rate) }}%</td>
+                {% if not boardgame.koop %}<td>{{ "%.1f"|format(role.avg_position) }}</td>{% endif %}
+                <td>{{ "%.1f"|format(role.avg_points) if role.avg_points is not none else "-" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3 class="title is-5">Rollen je Spieler</h3>
+      <div class="columns is-multiline">
+        {% for role in role_stats %}
+        <div class="column is-6-desktop">
+          <div class="box">
+            <h4 class="title is-6 has-text-primary">{{ role.name }}</h4>
+            <div class="table-container">
+              <table class="table is-fullwidth is-narrow is-striped">
+                <thead>
+                  <tr>
+                    <th>Spieler</th>
+                    <th>Einsätze</th>
+                    <th>Siege</th>
+                    <th>Quote</th>
+                    {% if not boardgame.koop %}<th>Ø Platz</th>{% endif %}
+                    <th>Ø Punkte</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for player in role.players %}
+                  <tr>
+                    <td><a href="{{ url_for('main.show_player', player_name=player.name) }}">{{ player.name }}</a></td>
+                    <td>{{ player.plays }}</td>
+                    <td>{{ player.wins }}</td>
+                    <td>{{ "%.0f"|format(player.win_rate) }}%</td>
+                    {% if not boardgame.koop %}<td>{{ "%.1f"|format(player.avg_position) }}</td>{% endif %}
+                    <td>{{ "%.1f"|format(player.avg_points) if player.avg_points is not none else "-" }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Detaillierte Spieler-Statistiken -->
+{% if player_stats %}
+<section class="section">
+  <div class="container">
+    <h2 class="title is-4 collapsible-header" data-target="player-statistics">
+      <span class="icon-text">
+        <span class="icon">
+          <i class="fas fa-chart-line"></i>
+        </span>
+        <span>Detaillierte Spieler-Statistik</span>
         <span class="icon collapse-icon">
           <i class="fas fa-chevron-up"></i>
         </span>
       </span>
     </h2>
     
-    <div id="game-history" class="collapsible-content">
+    <div id="player-statistics" class="collapsible-content">
       <div class="columns is-multiline">
-        <!-- Alle gespielte Partien -->
-        {% for game in games %}
-        <div class="column is-half">
-          <article class="box">
-            <h3 class="title is-5">
-              <a href="{{ url_for('main.show_game', game_id=game.id) }}" class="has-text-primary game-link">
-                Partie vom {{ game.datum.strftime('%d.%b %Y') }}
-              </a>
-            </h3>
-            <!-- Sieger -->
-            <p class="has-text-info-50"><strong class="has-text-info-60">Sieger:</strong> 
-              <a href="{{ url_for('main.show_player', player_name=game.player_pos[0].player.name) }}" class="has-text-primary player-link">
-                {{ game.player_pos[0].player.name }}
-              </a>
-            </p>
-            <p> <br> </p>
-            <p><strong>Spieler (Punkte):</strong>
-              {% for player in game.player_pos %}
-            <p> Pos {{ loop.index}}: 
-              <strong>
-                <a href="{{ url_for('main.show_player', player_name=player.player.name) }}" class="has-text-primary player-link">
-                  {{ player.player.name }}
-                </a>
-              </strong> ({{ player.points }} Punkte) 
-            </p>
-            {% endfor %}
-            <p> <br> </p>
-            <p><strong>Spielzeit[min]</strong> {{ '-' if game.playtime < 15 else game.playtime }}</p>
-            <p><strong>Ort</strong> {{ game.location.name }}</p>
-
-          </article>
-        </div>
+        {% for player_stat in player_stats %}
+          <div class="column is-6-tablet is-4-desktop">
+            <div class="box player-stat-box" id="detailed-stats-{{ player_stat.player_name | replace(' ', '-') }}">
+              <!-- Spieler Header -->
+              <div class="player-stat-header">
+                <h4 class="title is-5 has-text-primary">
+                  <a href="{{ url_for('main.show_player', player_name=player_stat.player_name) }}" class="has-text-primary player-link">
+                    {{ player_stat.player_name }}
+                  </a>
+                </h4>
+                <span class="tag is-info">{{ player_stat.total_games }} Spiele</span>
+              </div>
+              
+              <!-- Statistiken Grid -->
+              <div class="player-stat-grid">
+                <!-- Durchschnittliche Platzierung -->
+                <div class="stat-item">
+                  <div class="stat-icon">
+                    <i class="fas fa-sort-numeric-down has-text-warning"></i>
+                  </div>
+                  <div class="stat-content">
+                    <p class="stat-label">Ø Platzierung</p>
+                    <p class="stat-value">{{ "%.1f"|format(player_stat.avg_position) }}</p>
+                    <p class="stat-detail">von {{ "%.1f"|format(player_stat.avg_total_players) }}</p>
+                  </div>
+                </div>
+                
+                <!-- Durchschnittliche Punkte -->
+                <div class="stat-item">
+                  <div class="stat-icon">
+                    <i class="fas fa-bullseye has-text-success"></i>
+                  </div>
+                  <div class="stat-content">
+                    <p class="stat-label">Ø Punkte</p>
+                    <p class="stat-value">{{ "%.1f"|format(player_stat.avg_points) }}</p>
+                  </div>
+                </div>
+                
+                <!-- Min/Max Punkte -->
+                <div class="stat-item">
+                  <div class="stat-icon">
+                    <i class="fas fa-arrows-alt-v has-text-info"></i>
+                  </div>
+                  <div class="stat-content">
+                    <p class="stat-label">Punktespanne</p>
+                    <p class="stat-value">{{ player_stat.min_points }} - {{ player_stat.max_points }}</p>
+                    <p class="stat-detail">{{ player_stat.max_points - player_stat.min_points }} Spanne</p>
+                  </div>
+                </div>
+                
+                <!-- Siege Quote -->
+                <div class="stat-item">
+                  <div class="stat-icon">
+                    <i class="fas fa-trophy has-text-warning"></i>
+                  </div>
+                  <div class="stat-content">
+                    <p class="stat-label">Siege</p>
+                    <p class="stat-value">{{ player_stat.wins }}</p>
+                    <p class="stat-detail">{{ "%.1f"|format(player_stat.wins / player_stat.total_games * 100) if player_stat.total_games > 0 else 0 }}%</p>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Performance Indikator -->
+              <div class="performance-indicator mt-4">
+                {% set performance = ((player_stat.avg_total_players - player_stat.avg_position) / (player_stat.avg_total_players - 1) * 100) if player_stat.avg_total_players > 1 else 0 %}
+                <div class="performance-bar-container" 
+                     title="Performance basiert auf der durchschnittlichen Platzierung: Je besser die Platzierung im Verhältnis zur Anzahl der Mitspieler, desto höher die Performance. 100% = immer 1. Platz, 0% = immer letzter Platz">
+                  <div class="performance-bar" data-width="{{ performance }}"></div>
+                  <span class="performance-text-overlay">{{ "%.0f"|format(performance) }}% Performance</span>
+                </div>
+              </div>
+            </div>
+          </div>
         {% endfor %}
       </div>
     </div>
   </div>
 </section>
+{% endif %}
 
 
 {% endblock %}
@@ -625,6 +765,15 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    initializePlayerSearch({
+        searchInputId: 'gameHistorySearch',
+        containerSelector: '#gameHistoryGrid',
+        itemSelector: '.game-history-item',
+        noResultsSelector: '#gameHistoryNoResults',
+        totalCountSelector: '#gameHistoryCount',
+        itemLabel: 'Partien'
+    });
+
     // Initialisiere Tabs
     initializeTabs();
     

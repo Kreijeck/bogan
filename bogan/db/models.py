@@ -60,6 +60,8 @@ class PlayerPos(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     points: Mapped[float] = mapped_column(Float, nullable=True, default=None)
     win: Mapped[bool] = mapped_column(Boolean)
+    # Rolle/Fraktion aus dem BGG-Feld "color", unverändert übernommen (siehe main/lib/role_stats.py)
+    role: Mapped[str] = mapped_column(String(64), nullable=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("game.id"))
     player_id: Mapped[int] = mapped_column(ForeignKey("player.id"))
     # Relationship
@@ -97,6 +99,9 @@ class PlayerPos(db.Model):
             changed = True
         if self.win != other.win:
             self.win = other.win
+            changed = True
+        if self.role != other.role:
+            self.role = other.role
             changed = True
         if self.game_id != other.game_id:
             self.game_id = other.game_id
@@ -177,7 +182,8 @@ class Game(db.Model):
                 "name": player_pos.player.name,
                 "punkte": player_pos.points,
                 "position": rankings[player_pos.player.name],
-                "win": player_pos.win
+                "win": player_pos.win,
+                "role": player_pos.role,
             })
         
         # Nach Position sortieren

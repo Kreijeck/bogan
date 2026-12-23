@@ -99,6 +99,33 @@ EXAMPLE_PLAYS_JSON = str(PROJECT_DIR / "data" / "example" / "example_plays.json"
 # Ergebnis des täglichen update_db-Laufs, angezeigt im Admin-Dashboard
 UPDATE_STATUS_JSON = str(PACKAGE_DIR / "instance" / "update_status.json")
 
+### Rollenstatistik ###
+# BGG-IDs der Spiele, deren Brettspiel-Seite Rollen/Fraktionen auswertet.
+# Die Rolle wird in der App je Spieler erfasst und kommt über das BGG-Feld "color" an.
+ROLE_BOARDGAME_IDS = {
+    367379,  # Deal with the Devil
+    321608,  # Hegemony
+    30933,  # BANG!
+    167355,  # Nemesis
+    144529,  # Theseus: The Dark Orbit
+    170416,  # Vast: The Crystal Caverns
+    226631,  # War of the Worlds: The New Wave
+    10093,  # Axis & Allies
+    220308,  # Gaia Project
+    233078,  # Twilight Imperium 4
+    286096,  # Tapestry
+    167791,  # Terraforming Mars
+    162886,  # Spirit Island
+    342031,  # Dune: Imperium - Rise of Ix
+    397598,  # Dune: Imperium - Uprising
+    396790,  # Nucleum
+    121921,  # Robinson Crusoe
+    291859,  # Riftforce
+    434906,  # Tag Team
+    440606,  # Compile: Main 2
+    90137,  # Blood Bowl: Team Manager
+}
+
 ### Ignored Players ###
 IGNORED_PLAYERS = ["Bot",
                    "Christian",

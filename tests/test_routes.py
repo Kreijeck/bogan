@@ -15,6 +15,12 @@ def test_public_pages_render(client, url):
     assert client.get(url).status_code == 200
 
 
+@pytest.mark.parametrize("url", ["/games", "/player/Anna", "/boardgame/1001"])
+def test_game_search_finds_german_month(client, url):
+    searchable = re.findall(r'data-searchable="([^"]*)"', client.get(url).get_data(as_text=True))
+    assert any("01.03.2026 märz 2026" in text for text in searchable)
+
+
 def test_event_page_renders_ranking(client):
     html = client.get("/event/Testevent 2026").get_data(as_text=True)
     assert "Anna" in html and "Carl" in html

@@ -1,6 +1,9 @@
 import json
 from datetime import datetime
 
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 import bogan.config as cfg
@@ -139,10 +142,12 @@ def update_player_positions(session: Session, db_game: Game, players_json: list[
 
         points = nested_get(p_json, ["@score"], float) or 0.0
         win = (p_json.get("@win") == "1")
+        role = p_json.get("@color") or None
 
         current_pp = PlayerPos(
             points=points,
             win=win,
+            role=role,
             game_id=db_game.id,
             player_id=player_obj.id,
         )
@@ -154,7 +159,7 @@ def update_player_positions(session: Session, db_game: Game, players_json: list[
                 logger.info(
                     f"[PlayerPos] aktualisiert: Player={player_obj.name}, "
                     f"Boardgame={db_game.boardgame.name}, Game_ID={db_game.game_bgg_id} "
-                    f"(points={points}, win={win})"
+                    f"(points={points}, win={win}, role={role})"
                 )
             else:
                 logger.debug(
@@ -168,7 +173,7 @@ def update_player_positions(session: Session, db_game: Game, players_json: list[
             logger.info(
                 f"[PlayerPos] neu erstellt: Player={player_obj.name}, "
                 f"Boardgame={db_game.boardgame.name}, Game_ID={db_game.game_bgg_id}, "
-                f"(points={points}, win={win})"
+                f"(points={points}, win={win}, role={role})"
             )
 
 
@@ -232,6 +237,20 @@ def update_or_create_game(session: Session, my_game: dict, boardgame_obj: Boardg
     return db_game
 
 
+def create_tables(engine):
+    """Legt fehlende Tabellen an (Erstinstallation), bestehende Tabellen bleiben unverändert.
+
+    Eine neue Datenbank hat schon das aktuelle Schema und wird deshalb auf die neueste Migration gestempelt,
+    sonst würde `flask db upgrade` vorhandene Spalten erneut anlegen.
+    """
+    is_new = not set(inspect(engine).get_table_names()) & set(Base.metadata.tables)
+    Base.metadata.create_all(engine)
+    if is_new:
+        with engine.begin() as connection:
+            MigrationContext.configure(connection).stamp(ScriptDirectory(cfg.DB_MIGRATE_DIR), "head")
+        logger.info("[DB] neue Datenbank angelegt und auf die neueste Migration gestempelt")
+
+
 def update_db(from_api: bool, save_file=False) -> dict:
     """
     Aktualisiert die Datenbank mithilfe der JSON-Spieleliste.
@@ -259,8 +278,7 @@ def update_db(from_api: bool, save_file=False) -> dict:
 
     engine = get_db_engine()
     logger.info(f"Datenbank URL {engine.url} wird verwendet")
-    # Legt nur fehlende Tabellen an (Erstinstallation laut README), bestehende Tabellen bleiben unverändert
-    Base.metadata.create_all(engine)
+    create_tables(engine)
 
     with Session(engine) as session:
         return sync_games(session, my_games)

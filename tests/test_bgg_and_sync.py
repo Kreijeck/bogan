@@ -3,7 +3,11 @@ from datetime import datetime, timedelta
 
 import pytest
 import requests
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, text
 
+import bogan.config as cfg
 from bogan.db import ask_bgg, update_db
 from bogan.db.models import Game
 from bogan.utils import update_status_problem
@@ -107,3 +111,19 @@ def test_stale_update_is_reported():
     old = (datetime.now() - timedelta(hours=48)).isoformat(timespec="seconds")
     assert "Cronjob" in update_status_problem({"success": True, "last_success": old})
     assert update_status_problem({"success": True, "last_success": datetime.now().isoformat()}) is None
+
+
+def test_only_a_new_database_is_stamped_with_the_latest_migration(tmp_path):
+    def revision(engine):
+        with engine.connect() as connection:
+            return MigrationContext.configure(connection).get_current_revision()
+
+    new = create_engine(f"sqlite:///{tmp_path / 'new.db'}")
+    update_db.create_tables(new)
+    assert revision(new) == ScriptDirectory(cfg.DB_MIGRATE_DIR).get_current_head()
+
+    old = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with old.begin() as connection:
+        connection.execute(text("CREATE TABLE player_pos (id INTEGER PRIMARY KEY)"))
+    update_db.create_tables(old)
+    assert revision(old) is None

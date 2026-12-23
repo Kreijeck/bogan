@@ -19,6 +19,13 @@ GERMAN_MONTHS = [
 ]
 
 
+def search_date_text(day: date | None) -> str:
+    """Datum für die Live-Suchen (data-searchable), z.B. "24.06.2026 juni 2026"."""
+    if not day:
+        return ""
+    return f"{day.strftime('%d.%m.%Y')} {GERMAN_MONTHS[day.month - 1].lower()} {day.year}"
+
+
 def available_years(session: Session) -> list[int]:
     """Alle Jahre mit mindestens einer Partie, neuestes zuerst."""
     years = session.query(extract("year", Game.datum)).filter(Game.datum.isnot(None)).distinct().all()

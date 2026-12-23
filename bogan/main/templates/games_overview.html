@@ -44,7 +44,7 @@
             </thead>
             <tbody id="gamesTableBody">
                 {% for game in games %}
-                <tr class="game-row" data-searchable="{{ game.boardgame_name|lower }} {{ game.location|lower }} {{ game.datum_fmt }} {% for player in game.players %}{{ player.name|lower }} {% endfor %}">
+                <tr class="game-row" data-searchable="{{ game.boardgame_name|lower }} {{ game.location|lower }} {{ game.datum|datum_suche }} {% for player in game.players %}{{ player.name|lower }} {% endfor %}{% if game.missing_roles %} rollen fehlen{% endif %}">
                     <td>
                         <strong>{{ game.datum_fmt }}</strong>
                     </td>
@@ -53,6 +53,9 @@
                            class="has-text-primary">
                             {{ game.boardgame_name }}
                         </a>
+                        {% if game.missing_roles %}
+                        <span class="tag is-warning ml-1" title="Ohne Rolle: {{ game.missing_roles|join(', ') }}">Rollen fehlen</span>
+                        {% endif %}
                     </td>
                     <td>
                         <div class="players-list">

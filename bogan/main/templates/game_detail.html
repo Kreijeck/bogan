@@ -125,6 +125,12 @@
     </p>
 
     <div id="player-results" class="collapsible-content">
+      {% if game.missing_roles %}
+      <div class="notification is-warning is-light">
+        <strong>Rollen fehlen für:</strong> {{ game.missing_roles|join(', ') }}.
+        Sie können optional in der App nachgetragen werden.
+      </div>
+      {% endif %}
       <div class="columns is-multiline">
         {% for player in game.players %}
         <div class="column is-half">
@@ -162,6 +168,11 @@
                   {% endif %}
                 </p>
                 <p><strong>Punkte:</strong> {{ player.points }}</p>
+                {% if game.has_roles %}
+                <p><strong>Rolle:</strong>
+                  {% if player.name in game.missing_roles %}<span class="tag is-warning">fehlt</span>{% else %}{{ player.role or '-' }}{% endif %}
+                </p>
+                {% endif %}
               </div>
             </div>
           </article>
