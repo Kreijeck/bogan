@@ -48,8 +48,10 @@ uv run ".\bogan\db\update_db.py"
 Für den täglichen Abgleich mit BGG per Cronjob, z. B. jeden Morgen um 4 Uhr:
 
 ```bash
-0 4 * * * cd /pfad/zu/bogan && uv run python bogan/db/update_db.py
+0 4 * * * /pfad/zu/bogan/scripts/run_update_db.sh
 ```
+
+Das Skript kann auch manuell gestartet werden. Es aktualisiert die Datenbank des Klons, in dem es liegt, und verhindert parallele Läufe im selben Klon.
 
 Partien, die auf BGG gelöscht wurden, werden auch in der Datenbank gelöscht. Schlägt der Abruf bei BGG fehl, wird nichts geändert. Liefert BGG 0 Partien, obwohl die Datenbank Partien enthält, bricht das Update ebenfalls ohne Änderungen ab.
 
@@ -192,11 +194,12 @@ Events werden in `bogan/instance/events.yaml` gespeichert (nicht in Git). Beim e
 
    ```bash
    # Produktions-Dependencies
-   uv sync --only-prod
+   uv sync --locked --no-dev
 
    # Umgebungsvariablen setzen
    export FLASK_ENV=production
-   export SECRET_KEY=your-production-secret
+   export FLASK_SECRET_KEY=your-production-secret
+   export SIGNUP_SECRET=your-signup-secret
    ```
 
 2. **Admin-Benutzer erstellen**:
@@ -214,6 +217,18 @@ Events werden in `bogan/instance/events.yaml` gespeichert (nicht in Git). Beim e
    # Oder direkt mit Flask (nur für Entwicklung)
    uv run flask run --host=0.0.0.0 --port=8000
    ```
+
+### Updates auf dem Server
+
+Die Skripte pullen den aktuell ausgecheckten Branch, aktualisieren die Dependencies, starten den Dienst neu und prüfen, ob die Seite antwortet:
+
+```bash
+# Produktivsystem
+/home/bogan-kreijeck/bogan/scripts/update_git_and_restart_bogan.sh
+
+# Dev-System
+/home/bogan-kreijeck/bogan_dev/scripts/update_git_and_restart_bogan-dev.sh
+```
 
 ## 📄 Lizenz
 
