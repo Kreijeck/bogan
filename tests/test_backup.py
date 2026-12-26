@@ -1,8 +1,8 @@
 import sqlite3
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from bogan.db.backup_db import daily_backup
+from bogan.db.backup_db import daily_backup, update_backup
 
 
 def test_daily_backup_once_per_day_with_rotation(tmp_path):
@@ -21,6 +21,22 @@ def test_daily_backup_once_per_day_with_rotation(tmp_path):
     for offset in (1, 2):
         daily_backup(source, backup_dir, start + timedelta(days=offset), keep=2)
     assert sorted(p.name for p in backup_dir.iterdir()) == ["bogan_app_2026-01-02.db", "bogan_app_2026-01-03.db"]
+
+
+def test_update_backup_runs_every_time_and_keeps_daily_backups(tmp_path):
+    source = tmp_path / "events.yaml"
+    source.write_text("a: 1", encoding="utf-8")
+    backup_dir = tmp_path / "backups"
+    daily_backup(source, backup_dir, date(2026, 1, 1), keep=2)
+
+    for second in (1, 2, 3):
+        update_backup(source, backup_dir, datetime(2026, 1, 1, 12, 0, second), keep=2)
+
+    assert sorted(p.name for p in backup_dir.iterdir()) == [
+        "events_2026-01-01.yaml",
+        "events_vor_update_2026-01-01_120002.yaml",
+        "events_vor_update_2026-01-01_120003.yaml",
+    ]
 
 
 def test_daily_backup_skips_missing_source(tmp_path):

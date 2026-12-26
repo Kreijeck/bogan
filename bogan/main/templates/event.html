@@ -92,7 +92,7 @@
                                             <ul class="event-details-list">
                                                 {% for detail in data.details %}
                                                 <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                                        }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                                        }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                                                 </li>
                                                 {% endfor %}
                                             </ul>
@@ -144,7 +144,7 @@
                                             <ul class="event-details-list">
                                                 {% for detail in data.details %}
                                                 <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                                        }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                                        }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                                                 </li>
                                                 {% endfor %}
                                             </ul>
@@ -196,7 +196,7 @@
                                             <ul class="event-details-list">
                                                 {% for detail in data.details %}
                                                 <li>{{ detail.datum }}: <span class="has-text-weight-bold"> {{ detail.game
-                                                        }}:</span> Pos {{ detail.position }} (Pkte {{ detail.points|round(2) }})
+                                                        }}:</span> {{ detail.placement }} (Pkte {{ detail.points|round(2) }})
                                                 </li>
                                                 {% endfor %}
                                             </ul>
@@ -246,7 +246,12 @@
                         <td>{{ game.datum_fmt }}</td>
                         <td><strong>
                             <a href="{{ url_for('main.show_game', game_id=game.id) }}" class="has-text-link">{{ game.boardgame }}</a>
-                        </strong></td>
+                        </strong>
+                            {% if game.players and game.players[0].koop %}
+                            {% set won = game.players|selectattr('win')|list %}
+                            <br><span class="tag {{ 'is-success' if won else 'is-danger' }}">{{ 'Gewonnen' if won else 'Verloren' }}</span>
+                            {% endif %}
+                        </td>
                         <td>
                             <img src="{{ game.img_small }}" alt="Bild nicht verfügbar" class="event-game-image">
                         </td>

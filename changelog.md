@@ -2,6 +2,19 @@
 
 ## Current Version
 
+- fix: verlorene Koop-Partien (kein Gewinner) werden nicht mehr als Sieg für alle gewertet; Siege werden überall über das Gewinner-Kennzeichen der Partie gezählt, bei Koop-Spielen wird „Gewonnen“/„Verloren“ statt einer Platzierung angezeigt, und sie fließen nicht in die Ø Position der Spieler ein
+
+## 0.13.0
+
+- feat: Rollen-Statistik auf der Brettspiel-Seite (Siegquote, Ø Platz und Ø Punkte je Rolle/Fraktion, insgesamt und je Spieler) für die Spiele in `ROLE_BOARDGAME_IDS` (`bogan/config.py`); die Rolle kommt aus dem BGG-Feld `color`
+- db: neue Spalte `player_pos.role` – Migration `b4f2c8a1d9e3` (`flask db upgrade`, danach `update_db` ausführen, um vorhandene Partien zu füllen)
+- feat: Partien in Rollenspielen ohne vollständige Rollen werden markiert (Partien-Übersicht, Partie-Seite, Brettspiel-Seite; Suche nach „Rollen fehlen“); die Rollen-Statistik zeigt Anzahl und Datum dieser Partien
+- feat: Live-Suche nach Datum oder Spieler bei „Gespielte Partien“ auf der Brettspiel-Seite
+- feat: alle Partien-Suchen (Partien, Spielhistorie, Brettspiel-Seite) finden auch deutsche Monatsnamen, z. B. „September“
+- change: Reihenfolge der Brettspiel-Seite: Gespielte Partien, Elo, Ranking, Rollen-Statistik, Spieler-Statistik
+- feat: die Deploy-Skripte sichern die Datenbank und führen neue Migrationen automatisch aus, bevor der Dienst neu startet
+- fix: `update_db` stempelt eine neu angelegte Datenbank auf die neueste Migration, damit `flask db upgrade` dort nicht abbricht
+
 ## 0.12.0
 
 - feat: Elo-Rangliste (`/elo`, Navigation „Elo“) mit Top 3 je Brettspiel (durchsuchbar) für alle Spiele mit mehr als 5 gewerteten Partien, Elo je Brettspiel auf der Brettspiel-Seite; Koop- und Solo-Partien werden nicht gewertet

@@ -1,11 +1,17 @@
 import pytest
 
-from bogan.db.models import Game, rank_player_positions
+from bogan.db.models import Game, db, rank_player_positions
+from bogan.main.lib.boardgame_ranking import (
+    calculate_player_statistics,
+    calculate_win_statistics,
+)
 from bogan.main.lib.event_analysis import (
     _normalize_player_filter,
     get_event,
     prepare_all_rankings,
 )
+from bogan.main.lib.player_stats import get_player_stats
+from bogan.main.lib.year_review import get_year_review
 from bogan.utils import ensure_event_file, nested_get
 
 
@@ -97,3 +103,20 @@ def test_event_ranking_respects_ignored_players(app):
     event["ignored_player"] = ["Carl"]
     names = [name for name, _ in prepare_all_rankings(event)["ranking_default"]]
     assert set(names) == {"Anna", "Ben"}
+
+
+def test_lost_coop_game_has_no_winner_anywhere(app, client):
+    game = Game.query.one()
+    game.boardgame.koop = True
+    for pp in game.player_pos:
+        pp.win, pp.points = False, 0
+    db.session.commit()
+
+    assert [s["wins"] for s in calculate_win_statistics([game])] == [0] * 3
+    assert [s["wins"] for s in calculate_player_statistics([game])] == [0] * 3
+    stats = get_player_stats("Anna", db.session)
+    assert (stats["wins"], stats["avg_position"], stats["recent_games"][0]["won"]) == (0, 0, False)
+    assert get_year_review(db.session, 2026)["top_winners"] == []
+    for url in ["/", "/games", "/boardgame/1001", f"/game/{game.id}", "/player/Anna", "/event/Testevent 2026"]:
+        page = client.get(url).get_data(as_text=True)
+        assert "Verloren" in page and "Sieger!" not in page and "Sieg!" not in page, url

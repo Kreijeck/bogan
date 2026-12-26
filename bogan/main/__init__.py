@@ -30,17 +30,20 @@ from bogan.main.lib.fetch_db import (
 )
 from bogan.main.lib.game_detail import get_game_detail_data
 from bogan.main.lib.player_stats import get_all_players, get_player_stats
+from bogan.main.lib.role_stats import calculate_role_statistics, missing_role_players
 from bogan.main.lib.year_review import (
     GERMAN_MONTHS,
     available_years,
     default_review_year,
     get_year_review,
+    search_date_text,
 )
 from bogan.utils import Logger, load_yaml
 
 logger = Logger().setup_logger(__file__)
 
 main = Blueprint("main", __name__, template_folder="templates")
+main.add_app_template_filter(search_date_text, "datum_suche")
 
 
 @main.route("/")
@@ -62,6 +65,10 @@ def index():
         # Hole die sortierten Spieler
         sorted_players = game.get_sorted_players()
         winner = sorted_players[0] if sorted_players else None
+        lost = bool(winner) and not winner['win']
+        winner_name = winner['name'] if winner else 'Unbekannt'
+        if lost:
+            winner_name = 'Verloren' if winner['koop'] else 'Kein Sieger'
         
         games_data.append({
             'datum': game.datum,
@@ -71,7 +78,8 @@ def index():
             'img_small': game.boardgame.img_small,
             'location': game.location.name,
             'player_count': len(game.player_pos),
-            'winner': winner['name'] if winner else 'Unbekannt',
+            'winner': winner_name,
+            'lost': lost,
             'playtime': game.playtime
         })
 
@@ -243,6 +251,14 @@ def show_boardgame(boardgame_id: str):
 
     # Elo nur aus den Partien dieses Spiels (Koop-Spiele werden nicht gewertet)
     game_elo = compute_elo(games)
+
+    # None = Spiel ohne Rollenstatistik, leere Liste = noch keine Rollen erfasst
+    role_stats = None
+    # game.id -> Spieler ohne Rolle (nur unvollständige Partien)
+    missing_roles = {}
+    if boardgame.bgg_id in cfg.ROLE_BOARDGAME_IDS:
+        role_stats = calculate_role_statistics(games)
+        missing_roles = {game.id: names for game in games if (names := missing_role_players(game))}
     
     return render_template("boardgame_detail.html", 
                          boardgame=boardgame, 
@@ -254,7 +270,9 @@ def show_boardgame(boardgame_id: str):
                          player_count_stats=player_count_stats,
                          win_stats=win_stats,
                          player_stats=player_stats,
-                         game_elo=game_elo)
+                         game_elo=game_elo,
+                         role_stats=role_stats,
+                         missing_roles=missing_roles)
 
 @main.route("/games", methods=["GET"])
 def show_all_games():
@@ -289,6 +307,7 @@ def show_all_games():
             'boardgame_name': game.boardgame.name,
             'boardgame_bgg_id': game.boardgame.bgg_id,  # Verwende bgg_id für die Route
             'players': sorted_players,  # Bereits sortiert nach Position
+            'missing_roles': missing_role_players(game),
             'playtime': game.playtime,
             'playtime_fmt': f"{game.playtime} min" if game.playtime else "Unbekannt",
             'location': game.location.name

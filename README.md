@@ -45,6 +45,8 @@ source .venv/bin/activate
 uv run ".\bogan\db\update_db.py"
 ```
 
+Eine neu angelegte Datenbank wird dabei automatisch auf die neueste Migration gestempelt.
+
 Für den täglichen Abgleich mit BGG per Cronjob, z. B. jeden Morgen um 4 Uhr:
 
 ```bash
@@ -69,6 +71,10 @@ Partien, die auf BGG gelöscht wurden, werden auch in der Datenbank gelöscht. S
 
 Jeder Lauf schreibt sein Ergebnis nach `bogan/instance/update_status.json`. Das Admin-Dashboard zeigt den letzten Lauf an. Admins sehen auf jeder Seite eine Warnung, wenn das letzte Update fehlgeschlagen ist oder seit über 30 Stunden kein Update erfolgreich war (z. B. weil der Cronjob nicht läuft). Bei einem Fehler endet das Skript mit Exit-Code 1.
 
+### Rollen-Statistik
+
+Für Spiele mit Rollen oder Fraktionen zeigt die Brettspiel-Seite, wie gut jede Rolle insgesamt und je Spieler abschneidet. Die Rolle wird in der App je Spieler erfasst und kommt über das BGG-Feld `color` in die Datenbank; mehrere Rollen werden mit `／` getrennt und einzeln gewertet. Welche Spiele ausgewertet werden, steht in `ROLE_BOARDGAME_IDS` in `bogan/config.py` (BGG-IDs).
+
 ### Tests ausführen
 
 ```bash
@@ -77,7 +83,9 @@ uv run pytest
 
 ### Datenbank-Migrationen
 
-Nach einem Update mit neuen Migrationen (`bogan/db/migrations/versions`):
+Die Deploy-Skripte `scripts/update_git_and_restart_bogan.sh` und `-dev.sh` erledigen das automatisch: Nach `git pull` und `uv sync` sichern sie Datenbank und `events.yaml` (`bogan_app_vor_update_JJJJ-MM-TT_HHMMSS.db`, die letzten 14 Stände) und führen neue Migrationen aus. Schlägt Sicherung oder Migration fehl, wird der Dienst nicht neu gestartet.
+
+Ohne Skript, nach einem Update mit neuen Migrationen (`bogan/db/migrations/versions`):
 
 ```bash
 uv run flask db upgrade

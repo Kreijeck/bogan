@@ -1,7 +1,8 @@
 import shutil
 import sqlite3
+import sys
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import bogan.config as cfg
@@ -19,10 +20,19 @@ def daily_backup(source: Path, backup_dir: Path, today: date, keep: int = KEEP_B
     Returns:
         Path | None: die neu angelegte Sicherung, None wenn es für heute schon eine gibt oder `source` fehlt
     """
+    return _backup(source, backup_dir, today.isoformat(), "????-??-??", keep)
+
+
+def update_backup(source: Path, backup_dir: Path, now: datetime, keep: int = KEEP_BACKUPS) -> Path | None:
+    """Wie `daily_backup`, sichert aber bei jedem Aufruf (vor den Migrationen eines Deployments)."""
+    return _backup(source, backup_dir, f"vor_update_{now:%Y-%m-%d_%H%M%S}", "vor_update_*", keep)
+
+
+def _backup(source: Path, backup_dir: Path, stamp: str, rotation_pattern: str, keep: int) -> Path | None:
     if not source.exists():
         return None
 
-    target = backup_dir / f"{source.stem}_{today.isoformat()}{source.suffix}"
+    target = backup_dir / f"{source.stem}_{stamp}{source.suffix}"
     if target.exists():
         return None
 
@@ -38,7 +48,7 @@ def daily_backup(source: Path, backup_dir: Path, today: date, keep: int = KEEP_B
         shutil.copyfile(source, tmp)
     tmp.replace(target)
 
-    backups = sorted(backup_dir.glob(f"{source.stem}_????-??-??{source.suffix}"))
+    backups = sorted(backup_dir.glob(f"{source.stem}_{rotation_pattern}{source.suffix}"))
     for old in backups[:-keep]:
         old.unlink()
     return target
@@ -52,8 +62,12 @@ def main():
         logger.warning("Keine SQLite-Datenbank (DB2USE ist nicht 'local'), die Datenbank wird nicht gesichert.")
 
     backup_dir = Path(cfg.INSTANCE_PATH) / "backups"
+    before_update = "--vor-update" in sys.argv[1:]
     for source in sources:
-        target = daily_backup(source, backup_dir, date.today())
+        if before_update:
+            target = update_backup(source, backup_dir, datetime.now())
+        else:
+            target = daily_backup(source, backup_dir, date.today())
         if target:
             logger.info(f"[Backup] angelegt: {target}")
 

@@ -9,7 +9,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+import bogan.config as cfg
 from bogan.db.models import Game
+from bogan.main.lib.role_stats import missing_role_players
 
 
 def get_game_detail_data(game_id: int, session: Session) -> dict[str, Any]:
@@ -59,7 +61,9 @@ def get_game_detail_data(game_id: int, session: Session) -> dict[str, Any]:
         'playtime': game.playtime,
         'playtime_fmt': _format_playtime(game.playtime),
         'player_count': len(sorted_players),
-        'players': _process_player_data(sorted_players)
+        'players': _process_player_data(sorted_players),
+        'has_roles': game.boardgame.bgg_id in cfg.ROLE_BOARDGAME_IDS,
+        'missing_roles': missing_role_players(game),
     }
     
     return game_data
@@ -119,7 +123,9 @@ def _process_player_data(sorted_players: list[dict[str, Any]]) -> list[dict[str,
             'position': i,
             'name': player_info['name'],
             'points': player_info.get('punkte', 0),
-            'is_winner': i == 1,
+            'role': player_info.get('role'),
+            'koop': player_info['koop'],
+            'is_winner': player_info['win'],
             'position_suffix': _get_position_suffix(i)
         }
         processed_players.append(player_data)

@@ -60,6 +60,8 @@ class PlayerPos(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     points: Mapped[float] = mapped_column(Float, nullable=True, default=None)
     win: Mapped[bool] = mapped_column(Boolean)
+    # Rolle/Fraktion aus dem BGG-Feld "color", unverändert übernommen (siehe main/lib/role_stats.py)
+    role: Mapped[str] = mapped_column(String(64), nullable=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("game.id"))
     player_id: Mapped[int] = mapped_column(ForeignKey("player.id"))
     # Relationship
@@ -98,6 +100,9 @@ class PlayerPos(db.Model):
         if self.win != other.win:
             self.win = other.win
             changed = True
+        if self.role != other.role:
+            self.role = other.role
+            changed = True
         if self.game_id != other.game_id:
             self.game_id = other.game_id
             changed = True
@@ -125,6 +130,13 @@ def rank_player_positions(player_positions) -> list[tuple["PlayerPos", int]]:
             rank = i + 1
         ranked.append((pp, rank))
     return ranked
+
+
+def placement_label(player: dict) -> str:
+    """Ergebnis eines Eintrags aus Game.get_sorted_players() als Text."""
+    if player["koop"]:
+        return "Gewonnen" if player["win"] else "Verloren"
+    return f"Pos {player['position']}"
 
 
 class Location(db.Model):
@@ -171,13 +183,17 @@ class Game(db.Model):
         """
         rankings = self.get_player_rankings()
         
+        koop = bool(self.boardgame.koop)
+        
         players = []
         for player_pos in self.player_pos:
             players.append({
                 "name": player_pos.player.name,
                 "punkte": player_pos.points,
                 "position": rankings[player_pos.player.name],
-                "win": player_pos.win
+                "win": player_pos.win,
+                "koop": koop,
+                "role": player_pos.role,
             })
         
         # Nach Position sortieren

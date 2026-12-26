@@ -46,8 +46,10 @@
           <div class="column has-text-centered">
             <p class="heading">Ø Position</p>
             <p class="title is-3 has-text-white">
+              {% if player_data.avg_position %}
               {{ player_data.avg_position }}
               <small class="has-text-grey-light">/{{ player_data.avg_player_count }}</small>
+              {% else %}-{% endif %}
             </p>
           </div>
         </div>
@@ -107,6 +109,7 @@
                     <p class="title is-6 has-text-success">{{ game.win_rate }}%</p>
                   </div>
                 </div>
+                {% if not game.koop %}
                 <div class="column is-half">
                   <div class="has-text-centered">
                     <p class="heading">Ø Position</p>
@@ -116,6 +119,7 @@
                     </p>
                   </div>
                 </div>
+                {% endif %}
                 <div class="column is-half">
                   <div class="has-text-centered">
                     <p class="heading">Siege</p>
@@ -131,6 +135,7 @@
               </div>
               
               <!-- Performance Indikator -->
+              {% if not game.koop %}
               <div class="performance-indicator mt-3">
                 <div class="performance-bar-container" 
                      title="Performance basiert auf der durchschnittlichen Platzierung: Je besser die Platzierung im Verhältnis zur Anzahl der Mitspieler, desto höher die Performance. 100% = immer 1. Platz, 0% = immer letzter Platz">
@@ -138,6 +143,7 @@
                   <span class="performance-text-overlay">{{ "%.0f"|format(game.performance) }}% Performance</span>
                 </div>
               </div>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -195,7 +201,7 @@
             <div class="columns is-multiline" id="monthGamesGrid-{{ loop.index }}">
               {% for game in month_games %}
               <div class="column is-half-tablet is-one-third-desktop game-history-item" 
-                   data-searchable="{{ game.boardgame_name|lower }} {{ game.date_fmt }} {{ game.location|lower }} {{ month_games[0].month_display|lower }}">
+                   data-searchable="{{ game.boardgame_name|lower }} {{ game.date|datum_suche }} {{ game.location|lower }}">
                 <div class="box game-history-box {% if game.won %}game-won{% endif %}">
                   <div class="level is-mobile">
                     <div class="level-left">
@@ -219,6 +225,8 @@
                             </span>
                             <span>Sieg!</span>
                           </span>
+                        {% elif game.koop %}
+                          <span class="tag is-danger">Verloren</span>
                         {% else %}
                           <span class="position-tag position-{{ game.position }}">
                             Platz {{ game.position }}
@@ -262,7 +270,7 @@
         <div class="columns is-multiline" id="fallbackGamesGrid">
           {% for game in player_data.recent_games %}
           <div class="column is-half-tablet is-one-third-desktop game-history-item" 
-               data-searchable="{{ game.boardgame_name|lower }} {{ game.date_fmt }} {{ game.location|lower }}">
+               data-searchable="{{ game.boardgame_name|lower }} {{ game.date|datum_suche }} {{ game.location|lower }}">
             <div class="box game-history-box {% if game.won %}game-won{% endif %}">
               <div class="level is-mobile">
                 <div class="level-left">
@@ -282,6 +290,8 @@
                         </span>
                         <span>Sieg!</span>
                       </span>
+                    {% elif game.koop %}
+                      <span class="tag is-danger">Verloren</span>
                     {% else %}
                       <span class="position-tag position-{{ game.position }}">
                         Platz {{ game.position }}

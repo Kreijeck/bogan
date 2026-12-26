@@ -58,8 +58,10 @@
               <div class="column is-6">
                 <p class="heading">Ø Position</p>
                 <p class="title is-6 has-text-danger">
+                  {% if player.avg_position %}
                   {{ player.avg_position }}
                   <small class="has-text-grey-light">/{{ player.avg_player_count }}</small>
+                  {% else %}-{% endif %}
                 </p>
               </div>
             </div>
