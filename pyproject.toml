@@ -1,6 +1,6 @@
 [project]
 name = "bogan"
-version = "0.11.1"
+version = "0.13.0"
 description = "Website with tools and stats all around boardgames played and managed in BGG"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -9,6 +9,7 @@ dependencies = [
     "flask-login>=0.6.3",
     "flask-migrate>=4.1.0",
     "flask-sqlalchemy>=3.1.1",
+    "flask-wtf>=1.2.2",
     "gunicorn>=23.0.0",
     "pymysql>=1.1.1",
     "python-dotenv>=1.1.1",

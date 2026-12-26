@@ -7,10 +7,17 @@
             <span class="icon">
                 <i class="fas fa-gamepad"></i>
             </span>
-            <span>Alle Partien</span>
+            <span>{% if month_filter %}Partien im {{ month_filter }}{% else %}Alle Partien{% endif %}</span>
         </span>
     </h1>
-    <p class="subtitle">Übersicht aller gespielten Partien (<span id="totalCount">{{ games|length }}</span> Partien total)</p>
+    <p class="subtitle">
+        {% if month_filter %}
+        <span id="totalCount">{{ games|length }}</span> Partien im {{ month_filter }} –
+        <a href="{{ url_for('main.show_all_games') }}">alle Partien anzeigen</a>
+        {% else %}
+        Übersicht aller gespielten Partien (<span id="totalCount">{{ games|length }}</span> Partien total)
+        {% endif %}
+    </p>
 
     <!-- Suchfeld -->
     <div class="field mb-5">
@@ -37,7 +44,7 @@
             </thead>
             <tbody id="gamesTableBody">
                 {% for game in games %}
-                <tr class="game-row" data-searchable="{{ game.boardgame_name|lower }} {{ game.location|lower }} {{ game.datum_fmt }} {% for player in game.players %}{{ player.name|lower }} {% endfor %}">
+                <tr class="game-row" data-searchable="{{ game.boardgame_name|lower }} {{ game.location|lower }} {{ game.datum|datum_suche }} {% for player in game.players %}{{ player.name|lower }} {% endfor %}{% if game.missing_roles %} rollen fehlen{% endif %}">
                     <td>
                         <strong>{{ game.datum_fmt }}</strong>
                     </td>
@@ -46,12 +53,18 @@
                            class="has-text-primary">
                             {{ game.boardgame_name }}
                         </a>
+                        {% if game.missing_roles %}
+                        <span class="tag is-warning ml-1" title="Ohne Rolle: {{ game.missing_roles|join(', ') }}">Rollen fehlen</span>
+                        {% endif %}
                     </td>
                     <td>
                         <div class="players-list">
+                            {% if game.players and game.players[0].koop and not game.players[0].win %}
+                            <span class="tag is-danger mr-1 mb-1"><strong>Verloren</strong></span>
+                            {% endif %}
                             {% for player in game.players %}
-                            <span class="tag {% if player.position == 1 %}is-success{% elif player.position == 2 %}is-warning{% elif player.position == 3 %}is-info{% else %}is-light{% endif %} mr-1 mb-1">
-                                <strong>{{ player.position }}.</strong>
+                            <span class="tag {% if player.koop %}{{ 'is-success' if player.win else 'is-light' }}{% elif player.position == 1 %}is-success{% elif player.position == 2 %}is-warning{% elif player.position == 3 %}is-info{% else %}is-light{% endif %} mr-1 mb-1">
+                                {% if not player.koop %}<strong>{{ player.position }}.</strong>{% endif %}
                                 <a href="{{ url_for('main.show_player', player_name=player.name) }}" 
                                    class="has-text-inherit ml-1">
                                     {{ player.name }}

@@ -4,15 +4,17 @@ Player Statistics Calculator
 Berechnet Statistiken und Rankings für einzelne Spieler.
 """
 
-from typing import List, Dict, Any
-from sqlalchemy.orm import Session
-from sqlalchemy import desc
-from bogan.db.models import Game, PlayerPos, Player
 from collections import defaultdict
+from typing import Any
+
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
+
 import bogan.config as cfg
+from bogan.db.models import Game, Player, PlayerPos
 
 
-def group_games_by_month(games: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+def group_games_by_month(games: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """
     Gruppiert Spiele nach Monaten.
     
@@ -47,7 +49,7 @@ def group_games_by_month(games: List[Dict[str, Any]]) -> Dict[str, List[Dict[str
     return dict(months)
 
 
-def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
+def get_player_stats(player_name: str, session: Session) -> dict[str, Any]:
     """
     Berechnet umfassende Statistiken für einen Spieler.
     
@@ -92,18 +94,23 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
         sorted_players = game.get_sorted_players()
         player_position = None
         player_points = 0
+        player_won = False
+        koop = bool(game.boardgame.koop)
         
-        for i, player_data in enumerate(sorted_players):
+        for player_data in sorted_players:
             if player_data['name'] == player_name:
-                player_position = i + 1
+                player_position = player_data['position']
                 player_points = player_data.get('punkte', 0)
+                player_won = player_data['win']
                 break
         
         if player_position:
-            positions.append(player_position)
-            player_counts.append(len(sorted_players))  # Spieleranzahl für dieses Spiel
+            # Koop-Spiele haben keine Platzierung, sie würden Ø Position verfälschen
+            if not koop:
+                positions.append(player_position)
+                player_counts.append(len(sorted_players))  # Spieleranzahl für dieses Spiel
             
-            if player_position == 1:
+            if player_won:
                 wins += 1
             
             # Brettspiel-Performance sammeln
@@ -113,7 +120,8 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
                 'points': player_points,
                 'total_players': len(sorted_players),
                 'date': game.datum,
-                'game': game
+                'game': game,
+                'won': player_won
             })
             
             # Recent games data
@@ -128,7 +136,8 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
                 'total_players': len(sorted_players),
                 'location': game.location.name,
                 'playtime': game.playtime,
-                'won': player_position == 1
+                'koop': koop,
+                'won': player_won
             })
     
     # Berechne Durchschnittswerte
@@ -147,7 +156,7 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
             
         avg_pos = sum(g['position'] for g in games_data) / game_count
         avg_players = sum(g['total_players'] for g in games_data) / game_count
-        wins_in_game = sum(1 for g in games_data if g['position'] == 1)
+        wins_in_game = sum(1 for g in games_data if g['won'])
         win_rate_game = (wins_in_game / game_count) * 100
         avg_points = sum(g['points'] for g in games_data) / game_count
         
@@ -156,6 +165,7 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
         
         best_games.append({
             'name': boardgame_name,
+            'koop': bool(games_data[0]['game'].boardgame.koop),
             'games_played': game_count,
             'avg_position': round(avg_pos, 2),
             'avg_player_count': round(avg_players, 1),
@@ -184,7 +194,7 @@ def get_player_stats(player_name: str, session: Session) -> Dict[str, Any]:
     }
 
 
-def get_all_players(session: Session) -> List[str]:
+def get_all_players(session: Session) -> list[str]:
     """
     Holt alle Spielernamen aus der Datenbank, filtert ignorierte Spieler heraus.
     

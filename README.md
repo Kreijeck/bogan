@@ -45,6 +45,52 @@ source .venv/bin/activate
 uv run ".\bogan\db\update_db.py"
 ```
 
+Eine neu angelegte Datenbank wird dabei automatisch auf die neueste Migration gestempelt.
+
+Für den täglichen Abgleich mit BGG per Cronjob, z. B. jeden Morgen um 4 Uhr:
+
+```bash
+0 4 * * * /pfad/zu/bogan/scripts/run_update_db.sh
+```
+
+Das Skript kann auch manuell gestartet werden. Es aktualisiert die Datenbank des Klons, in dem es liegt, und verhindert parallele Läufe im selben Klon.
+
+#### Sicherungen
+
+Vor dem ersten Update des Tages sichert das Skript die SQLite-Datenbank und `events.yaml` nach `bogan/instance/backups/`. Aufgehoben werden je die letzten 14 Tagesstände. Schlägt die Sicherung fehl, wird nicht aktualisiert. Bei `DB2USE=server` wird die Datenbank nicht gesichert. Die Sicherungen liegen auf demselben Rechner, gegen einen Plattenausfall hilft nur eine zusätzliche Kopie auf einem anderen Gerät.
+
+Wiederherstellen (Beispiel Produktivsystem, im Projektordner):
+
+```bash
+sudo systemctl stop bogan-gunicorn.service
+cp bogan/instance/backups/bogan_app_JJJJ-MM-TT.db bogan/instance/bogan_app.db
+sudo systemctl start bogan-gunicorn.service
+```
+
+Partien, die auf BGG gelöscht wurden, werden auch in der Datenbank gelöscht. Schlägt der Abruf bei BGG fehl, wird nichts geändert. Liefert BGG 0 Partien, obwohl die Datenbank Partien enthält, bricht das Update ebenfalls ohne Änderungen ab.
+
+Jeder Lauf schreibt sein Ergebnis nach `bogan/instance/update_status.json`. Das Admin-Dashboard zeigt den letzten Lauf an. Admins sehen auf jeder Seite eine Warnung, wenn das letzte Update fehlgeschlagen ist oder seit über 30 Stunden kein Update erfolgreich war (z. B. weil der Cronjob nicht läuft). Bei einem Fehler endet das Skript mit Exit-Code 1.
+
+### Rollen-Statistik
+
+Für Spiele mit Rollen oder Fraktionen zeigt die Brettspiel-Seite, wie gut jede Rolle insgesamt und je Spieler abschneidet. Die Rolle wird in der App je Spieler erfasst und kommt über das BGG-Feld `color` in die Datenbank; mehrere Rollen werden mit `／` getrennt und einzeln gewertet. Welche Spiele ausgewertet werden, steht in `ROLE_BOARDGAME_IDS` in `bogan/config.py` (BGG-IDs).
+
+### Tests ausführen
+
+```bash
+uv run pytest
+```
+
+### Datenbank-Migrationen
+
+Die Deploy-Skripte `scripts/update_git_and_restart_bogan.sh` und `-dev.sh` erledigen das automatisch: Nach `git pull` und `uv sync` sichern sie Datenbank und `events.yaml` (`bogan_app_vor_update_JJJJ-MM-TT_HHMMSS.db`, die letzten 14 Stände) und führen neue Migrationen aus. Schlägt Sicherung oder Migration fehl, wird der Dienst nicht neu gestartet.
+
+Ohne Skript, nach einem Update mit neuen Migrationen (`bogan/db/migrations/versions`):
+
+```bash
+uv run flask db upgrade
+```
+
 ### Anwendung starten
 
 ```bash
@@ -143,6 +189,8 @@ Das Admin-Interface bietet:
 - 📊 **Dashboard** - Systemstatistiken und Übersicht
 - 👥 **Benutzer-Verwaltung** - Benutzerrollen verwalten
 - 📅 **Event-Management** - Events erstellen, bearbeiten, löschen
+
+Events werden in `bogan/instance/events.yaml` gespeichert (nicht in Git). Beim ersten Start wird die Datei aus `bogan/events.yaml` angelegt; danach gilt nur noch die Datei in `instance/`. Neue Events also über das Admin-Interface anlegen, nicht mehr per Commit.
 - 💾 **Datenbank-Übersicht** - Tabelleninhalt anzeigen
 
 ### Benutzer-Features
@@ -166,11 +214,12 @@ Das Admin-Interface bietet:
 
    ```bash
    # Produktions-Dependencies
-   uv sync --only-prod
+   uv sync --locked --no-dev
 
    # Umgebungsvariablen setzen
    export FLASK_ENV=production
-   export SECRET_KEY=your-production-secret
+   export FLASK_SECRET_KEY=your-production-secret
+   export SIGNUP_SECRET=your-signup-secret
    ```
 
 2. **Admin-Benutzer erstellen**:
@@ -188,6 +237,18 @@ Das Admin-Interface bietet:
    # Oder direkt mit Flask (nur für Entwicklung)
    uv run flask run --host=0.0.0.0 --port=8000
    ```
+
+### Updates auf dem Server
+
+Die Skripte pullen den aktuell ausgecheckten Branch, aktualisieren die Dependencies, starten den Dienst neu und prüfen, ob die Seite antwortet:
+
+```bash
+# Produktivsystem
+/home/bogan-kreijeck/bogan/scripts/update_git_and_restart_bogan.sh
+
+# Dev-System
+/home/bogan-kreijeck/bogan_dev/scripts/update_git_and_restart_bogan-dev.sh
+```
 
 ## 📄 Lizenz
 

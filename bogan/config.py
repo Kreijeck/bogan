@@ -1,8 +1,9 @@
 import os
+from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
+
 from dotenv import load_dotenv
-from dataclasses import dataclass
 
 # init dotenv
 load_dotenv(override=True)
@@ -52,22 +53,25 @@ ENCODING = "utf-8"
 
 ### Flask ###
 FLASK_APP = env("FLASK_APP")
-FLASK_DEBUG = env("FLASK_DEBUG")
+FLASK_DEBUG = (env("FLASK_DEBUG") or "").strip().lower() in {"1", "true", "yes", "on"}
 FLASK_RUN_PORT = env("FLASK_RUN_PORT")
 FLASK_SECRET_KEY = env("FLASK_SECRET_KEY")
 
 ### Authentication ###
-# Sign-up Secret - wird als Umgebungsvariable gesetzt
-SIGNUP_SECRET = env("SIGNUP_SECRET") or "default_secret_change_me"
+# Sign-up Secret - muss als Umgebungsvariable gesetzt sein (wird in create_app geprüft)
+SIGNUP_SECRET = env("SIGNUP_SECRET")
 
 ### Database ###
-INSTANCE_PATH = os.path.join(os.path.dirname(__file__), "instance")  # Needed for Flask on root
+# Alle Pfade absolut, damit gunicorn/cron unabhängig vom Arbeitsverzeichnis funktionieren
+PACKAGE_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = PACKAGE_DIR.parent
+INSTANCE_PATH = str(PACKAGE_DIR / "instance")  # Needed for Flask on root
 DB_USER = env("DB_USER")
 DB_PW = env("DB_PW")
 DB_URL = env("DB_URL")
 DB_PORT = env("DB_PORT")
 DB_NAME = env("DB_NAME")
-DB_MIGRATE_DIR = env("DB_MIGRATE_DIR")
+DB_MIGRATE_DIR = str(PROJECT_DIR / (env("DB_MIGRATE_DIR") or "bogan/db/migrations"))
 DB_BGG_BEARER_TOKEN= env("DB_BGG_BEARER_TOKEN")
 # Local Database
 DB_LOKAL = f"sqlite:///{os.path.join(INSTANCE_PATH, f'{DB_NAME}.db')}"
@@ -87,7 +91,40 @@ TAG2LIST_BOARDGAME = ("name", "item")
 TAG2LIST_PLAY = "player"
 
 ### Pathinformation ###
-EVENT_YAML = "bogan/events.yaml"
+# Events werden im Admin-Bereich bearbeitet und liegen deshalb außerhalb von Git (instance/).
+# Die Datei im Repo dient nur als Startwert und wird beim ersten Start kopiert (siehe ensure_event_file).
+EVENT_YAML = str(PACKAGE_DIR / "instance" / "events.yaml")
+EVENT_YAML_DEFAULT = str(PACKAGE_DIR / "events.yaml")
+EXAMPLE_PLAYS_JSON = str(PROJECT_DIR / "data" / "example" / "example_plays.json")
+# Ergebnis des täglichen update_db-Laufs, angezeigt im Admin-Dashboard
+UPDATE_STATUS_JSON = str(PACKAGE_DIR / "instance" / "update_status.json")
+
+### Rollenstatistik ###
+# BGG-IDs der Spiele, deren Brettspiel-Seite Rollen/Fraktionen auswertet.
+# Die Rolle wird in der App je Spieler erfasst und kommt über das BGG-Feld "color" an.
+ROLE_BOARDGAME_IDS = {
+    367379,  # Deal with the Devil
+    321608,  # Hegemony
+    30933,  # BANG!
+    167355,  # Nemesis
+    144529,  # Theseus: The Dark Orbit
+    170416,  # Vast: The Crystal Caverns
+    226631,  # War of the Worlds: The New Wave
+    10093,  # Axis & Allies
+    220308,  # Gaia Project
+    233078,  # Twilight Imperium 4
+    286096,  # Tapestry
+    167791,  # Terraforming Mars
+    162886,  # Spirit Island
+    342031,  # Dune: Imperium - Rise of Ix
+    397598,  # Dune: Imperium - Uprising
+    396790,  # Nucleum
+    121921,  # Robinson Crusoe
+    291859,  # Riftforce
+    434906,  # Tag Team
+    440606,  # Compile: Main 2
+    90137,  # Blood Bowl: Team Manager
+}
 
 ### Ignored Players ###
 IGNORED_PLAYERS = ["Bot",
@@ -103,7 +140,7 @@ IGNORED_PLAYERS = ["Bot",
 ### LOGGING ###
 @dataclass
 class LoggerConfig:
-    dir: str = "logs"
+    dir: str = str(PROJECT_DIR / "logs")
     format: str = "%(asctime)s - %(filename)s L%(lineno)d - %(levelname)s - %(message)s"
     datefmt: str = "%d.%m.%y %H:%M:%S"
     log_in_file: bool = True

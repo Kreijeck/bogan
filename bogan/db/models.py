@@ -1,10 +1,19 @@
-from typing import List
 from datetime import date
-from sqlalchemy import String, ForeignKey, Float, Integer, Date, Boolean
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from bogan.utils import nested_get
+
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import (
+    Boolean,
+    Date,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from bogan.utils import nested_get
 
 
 class Base(DeclarativeBase):
@@ -35,7 +44,7 @@ class Player(db.Model):
     name: Mapped[str] = mapped_column(String(128), unique=True)
     bgg_name: Mapped[str] = mapped_column(String(128), nullable=True)
     # Relationship
-    player_pos: Mapped[List["PlayerPos"]] = relationship(
+    player_pos: Mapped[list["PlayerPos"]] = relationship(
         "PlayerPos", back_populates="player", cascade="all, delete-orphan"
     )
     user: Mapped["User"] = relationship("User", back_populates="player")
@@ -45,9 +54,14 @@ class Player(db.Model):
 
 
 class PlayerPos(db.Model):
+    # Jeder Spieler kommt pro Partie nur einmal vor
+    __table_args__ = (UniqueConstraint("game_id", "player_id", name="uq_player_pos_game_player"),)
+
     id: Mapped[int] = mapped_column(primary_key=True)
     points: Mapped[float] = mapped_column(Float, nullable=True, default=None)
     win: Mapped[bool] = mapped_column(Boolean)
+    # Rolle/Fraktion aus dem BGG-Feld "color", unverändert übernommen (siehe main/lib/role_stats.py)
+    role: Mapped[str] = mapped_column(String(64), nullable=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("game.id"))
     player_id: Mapped[int] = mapped_column(ForeignKey("player.id"))
     # Relationship
@@ -56,80 +70,8 @@ class PlayerPos(db.Model):
 
     @property
     def position(self) -> int:
-        """
-        Berechnet den Rang des Spielers in diesem Spiel anhand:
-          - win=True -> bevorzugt (oben)
-          - Punkte (höher = besser)
-          - Bei Gleichstand teilen sich die Spieler die Position,
-            und die nächste wird entsprechend übersprungen.
-        """
-        # Alle PlayerPos für das gleiche Spiel holen und sortieren
-        all_positions = sorted(
-            self.game.player_pos,
-            key=lambda p: (p.win, p.points if p.points is not None else 0.0),
-            reverse=True
-        )
-        
-        # Position basierend auf der sortierten Liste berechnen
-        current_rank = 1
-        for i, player_pos in enumerate(all_positions):
-            if player_pos.id == self.id:
-                return current_rank
-            
-            # Prüfen, ob der nächste Spieler eine andere Punktzahl hat
-            if i + 1 < len(all_positions):
-                current_player = (player_pos.win, player_pos.points)
-                next_player = (all_positions[i + 1].win, all_positions[i + 1].points)
-                
-                # Wenn sich die Werte unterscheiden, erhöhe den Rang für den nächsten Spieler
-                if current_player != next_player:
-                    current_rank = i + 2  # i+2 weil wir 1-basiert zählen
-        
-        return current_rank  # Fallback, sollte nie erreicht werden
-    
-    @classmethod
-    def get_game_rankings(cls, game_id: int) -> dict[str, int]:
-        """
-        Berechnet die Rankings für alle Spieler in einem Spiel auf einmal.
-        Effizienter als einzelne position-Aufrufe.
-        
-        Args:
-            game_id: ID des Spiels
-            
-        Returns:
-            Dictionary mit player_name -> position Mapping
-        """
-        from sqlalchemy.orm import Session
-        from bogan.utils import get_db_engine
-        
-        engine = get_db_engine()
-        with Session(engine) as session:
-            player_positions = session.query(cls).filter_by(game_id=game_id).all()
-            
-            # Sortieren nach win (absteigend), dann nach points (absteigend)
-            sorted_positions = sorted(
-                player_positions,
-                key=lambda p: (p.win, p.points if p.points is not None else 0.0),
-                reverse=True
-            )
-            
-            # Rankings berechnen
-            rankings = {}
-            current_rank = 1
-            
-            for i, player_pos in enumerate(sorted_positions):
-                rankings[player_pos.player.name] = current_rank
-                
-                # Prüfen, ob der nächste Spieler eine andere Punktzahl hat
-                if i + 1 < len(sorted_positions):
-                    current_player = (player_pos.win, player_pos.points)
-                    next_player = (sorted_positions[i + 1].win, sorted_positions[i + 1].points)
-                    
-                    # Wenn sich die Werte unterscheiden, erhöhe den Rang für den nächsten Spieler
-                    if current_player != next_player:
-                        current_rank = i + 2
-            
-            return rankings
+        """Rang des Spielers in diesem Spiel (siehe rank_player_positions)."""
+        return next(rank for pp, rank in rank_player_positions(self.game.player_pos) if pp.id == self.id)
 
     def __repr__(self) -> str:
         return f"PlayerPos(id={self.id}, name={self.player.name}, punktzahl={self.points}, partie={self.game.boardgame.name})"
@@ -158,6 +100,9 @@ class PlayerPos(db.Model):
         if self.win != other.win:
             self.win = other.win
             changed = True
+        if self.role != other.role:
+            self.role = other.role
+            changed = True
         if self.game_id != other.game_id:
             self.game_id = other.game_id
             changed = True
@@ -168,17 +113,46 @@ class PlayerPos(db.Model):
         return changed
 
 
+def rank_player_positions(player_positions) -> list[tuple["PlayerPos", int]]:
+    """
+    Zentrale Ranking-Logik für eine Partie:
+      - win=True vor win=False, danach Punkte absteigend (None zählt als 0)
+      - Gleichstand teilt sich den Platz, der nächste Platz wird übersprungen (1, 1, 3, ...)
+    """
+    def sort_key(pp):
+        return (pp.win, pp.points if pp.points is not None else 0.0)
+
+    sorted_positions = sorted(player_positions, key=sort_key, reverse=True)
+    ranked = []
+    rank = 1
+    for i, pp in enumerate(sorted_positions):
+        if i > 0 and sort_key(pp) != sort_key(sorted_positions[i - 1]):
+            rank = i + 1
+        ranked.append((pp, rank))
+    return ranked
+
+
+def placement_label(player: dict) -> str:
+    """Ergebnis eines Eintrags aus Game.get_sorted_players() als Text."""
+    if player["koop"]:
+        return "Gewonnen" if player["win"] else "Verloren"
+    return f"Pos {player['position']}"
+
+
 class Location(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(128), unique=True)
     # Relationship
-    games: Mapped[List["Game"]] = relationship("Game", back_populates="location", cascade="all, delete-orphan")
+    games: Mapped[list["Game"]] = relationship("Game", back_populates="location", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"Location(id={self.id}, name={self.name})"
 
 
 class Game(db.Model):
+    # BGG-Play-ID ist der Abgleichschlüssel in update_db (eindeutig + indiziert)
+    __table_args__ = (UniqueConstraint("game_bgg_id", name="uq_game_game_bgg_id"),)
+
     id: Mapped[int] = mapped_column(primary_key=True)
     game_bgg_id: Mapped[int] = mapped_column(Integer)
     datum: Mapped[date] = mapped_column(Date, nullable=True)
@@ -188,43 +162,18 @@ class Game(db.Model):
     # Relationship
     boardgame: Mapped["Boardgame"] = relationship(back_populates="games")
     location: Mapped["Location"] = relationship(back_populates="games")
-    player_pos: Mapped[List["PlayerPos"]] = relationship(
-        "PlayerPos", back_populates="game", cascade="all, delete-orphan"
+    player_pos: Mapped[list["PlayerPos"]] = relationship(
+        "PlayerPos",
+        back_populates="game",
+        cascade="all, delete-orphan",
+        order_by=lambda: (PlayerPos.win.desc(), PlayerPos.points.desc()),
     )
 
     def get_player_rankings(self) -> dict[str, int]:
-        """
-        Berechnet die Rankings für alle Spieler in diesem Spiel.
-        
-        Returns:
-            Dictionary mit player_name -> position Mapping
-        """
-        # Sortieren nach win (absteigend), dann nach points (absteigend)
-        sorted_positions = sorted(
-            self.player_pos,
-            key=lambda p: (p.win, p.points if p.points is not None else 0.0),
-            reverse=True
-        )
-        
-        # Rankings berechnen
-        rankings = {}
-        current_rank = 1
-        
-        for i, player_pos in enumerate(sorted_positions):
-            rankings[player_pos.player.name] = current_rank
-            
-            # Prüfen, ob der nächste Spieler eine andere Punktzahl hat
-            if i + 1 < len(sorted_positions):
-                current_player = (player_pos.win, player_pos.points)
-                next_player = (sorted_positions[i + 1].win, sorted_positions[i + 1].points)
-                
-                # Wenn sich die Werte unterscheiden, erhöhe den Rang für den nächsten Spieler
-                if current_player != next_player:
-                    current_rank = i + 2
-        
-        return rankings
+        """Rankings aller Spieler dieses Spiels als player_name -> position."""
+        return {pp.player.name: rank for pp, rank in rank_player_positions(self.player_pos)}
 
-    def get_sorted_players(self) -> List[dict]:
+    def get_sorted_players(self) -> list[dict]:
         """
         Gibt eine sortierte Liste der Spieler mit ihren Positionen zurück.
         Nützlich für Templates und die event_analysis.
@@ -234,13 +183,17 @@ class Game(db.Model):
         """
         rankings = self.get_player_rankings()
         
+        koop = bool(self.boardgame.koop)
+        
         players = []
         for player_pos in self.player_pos:
             players.append({
                 "name": player_pos.player.name,
                 "punkte": player_pos.points,
                 "position": rankings[player_pos.player.name],
-                "win": player_pos.win
+                "win": player_pos.win,
+                "koop": koop,
+                "role": player_pos.role,
             })
         
         # Nach Position sortieren
@@ -303,7 +256,7 @@ class Boardgame(db.Model):
     rating: Mapped[float] = mapped_column(Float)
     weight: Mapped[float] = mapped_column(Float)
     # Relationship
-    games: Mapped[List["Game"]] = relationship(back_populates="boardgame", cascade="all, delete-orphan")
+    games: Mapped[list["Game"]] = relationship(back_populates="boardgame", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return (
@@ -364,7 +317,7 @@ class Boardgame(db.Model):
 
         return changed
 
-    def from_bgg(self, json_file: dict, name: tuple[str, bool] = None):
+    def from_bgg(self, json_file: dict, name: tuple[str, bool] | None = None):
         """Read json File and auto-fill the arguments of the current boardgame instance
 
         Args:
